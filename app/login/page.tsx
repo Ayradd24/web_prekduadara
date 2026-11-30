@@ -43,6 +43,26 @@ function GoogleLogo({ className = 'w-4 h-4' }: { className?: string }) {
 type AuthMode = 'login' | 'signup' | 'forgot';
 
 const OAUTH_STATE_STORAGE_KEY = 'prek_google_oauth_state';
+const OAUTH_PENDING_STORAGE_KEY = 'prek_google_oauth_pending';
+
+function clearOAuthStorage() {
+  if (typeof window === 'undefined') return;
+  sessionStorage.removeItem(OAUTH_STATE_STORAGE_KEY);
+  sessionStorage.removeItem(OAUTH_PENDING_STORAGE_KEY);
+}
+
+function getOAuthParamsFromLocation() {
+  const searchParams = new URLSearchParams(window.location.search);
+  const hashParams = new URLSearchParams(
+    window.location.hash.startsWith('#') ? window.location.hash.slice(1) : ''
+  );
+  return {
+    oauthError: searchParams.get('error') || hashParams.get('error'),
+    authCode: searchParams.get('code'),
+    accessToken: hashParams.get('access_token'),
+    returnedState: searchParams.get('state') || hashParams.get('state'),
+  };
+}
 
 function generateOAuthState(): string {
   if (typeof window !== 'undefined' && window.crypto?.randomUUID) {
@@ -111,29 +131,60 @@ export default function LoginPage() {
     }
   }, [countdown]);
 
+  // Tangani restore dari Back-Forward Cache (bfcache) saat user tekan Back dari halaman Google
+  useEffect(() => {
+    const handlePageShow = (event: PageTransitionEvent) => {
+      const { oauthError, authCode, accessToken } = getOAuthParamsFromLocation();
+      if (oauthError || authCode || accessToken) return;
+
+      const wasRedirectPending =
+        sessionStorage.getItem(OAUTH_PENDING_STORAGE_KEY) === '1';
+
+      if (event.persisted || wasRedirectPending) {
+        setLoading(false);
+        setGoogleAuthPending(false);
+        if (wasRedirectPending) {
+          clearOAuthStorage();
+          setAlert({
+            type: 'error',
+            text: 'Login dengan Google dibatalkan.',
+          });
+        }
+      }
+    };
+
+    window.addEventListener('pageshow', handlePageShow);
+    return () => window.removeEventListener('pageshow', handlePageShow);
+  }, []);
+
   // Tangani callback redirect kembali dari accounts.google.com
   useEffect(() => {
     if (oauthCallbackHandledRef.current || typeof window === 'undefined') return;
 
-    const searchParams = new URLSearchParams(window.location.search);
-    const hashParams = new URLSearchParams(
-      window.location.hash.startsWith('#') ? window.location.hash.slice(1) : ''
-    );
+    const { oauthError, authCode, accessToken, returnedState } =
+      getOAuthParamsFromLocation();
 
-    const oauthError = searchParams.get('error') || hashParams.get('error');
-    const authCode = searchParams.get('code');
-    const accessToken = hashParams.get('access_token');
-    const returnedState = searchParams.get('state') || hashParams.get('state');
-
-    if (!oauthError && !authCode && !accessToken) return;
+    if (!oauthError && !authCode && !accessToken) {
+      if (sessionStorage.getItem(OAUTH_PENDING_STORAGE_KEY) === '1') {
+        clearOAuthStorage();
+        queueMicrotask(() => {
+          setLoading(false);
+          setGoogleAuthPending(false);
+          setAlert({
+            type: 'error',
+            text: 'Login dengan Google dibatalkan.',
+          });
+        });
+      }
+      return;
+    }
 
     oauthCallbackHandledRef.current = true;
     const redirectUri = `${window.location.origin}${window.location.pathname}`;
     window.history.replaceState(null, '', window.location.pathname);
 
     if (oauthError) {
-      const savedState = sessionStorage.getItem(OAUTH_STATE_STORAGE_KEY);
-      if (savedState) sessionStorage.removeItem(OAUTH_STATE_STORAGE_KEY);
+      clearOAuthStorage();
       queueMicrotask(() => {
         setAlert({
           type: 'error',
@@ -147,7 +198,7 @@ export default function LoginPage() {
     }
 
     const expectedState = sessionStorage.getItem(OAUTH_STATE_STORAGE_KEY);
-    sessionStorage.removeItem(OAUTH_STATE_STORAGE_KEY);
+    clearOAuthStorage();
 
     if (!expectedState || returnedState !== expectedState) {
       queueMicrotask(() => {
@@ -161,7 +212,6 @@ export default function LoginPage() {
 
     const exchangeGoogleAuth = async () => {
       setGoogleAuthPending(true);
-      setLoading(true);
       setAlert(null);
 
       try {
@@ -203,7 +253,6 @@ export default function LoginPage() {
         });
       } finally {
         setGoogleAuthPending(false);
-        setLoading(false);
       }
     };
 
@@ -263,7 +312,7 @@ export default function LoginPage() {
   // ==========================================
   const handleContinueWithGoogle = async () => {
     setAlert(null);
-    setLoading(true);
+    setGoogleAuthPending(true);
 
     try {
       let clientId = (process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || '').trim();
@@ -287,12 +336,13 @@ export default function LoginPage() {
             `Google OAuth belum dikonfigurasi. Isi GOOGLE_CLIENT_ID & GOOGLE_CLIENT_SECRET di file .env backend ` +
             `(Authorized redirect URI: ${window.location.origin}/login).`,
         });
-        setLoading(false);
+        setGoogleAuthPending(false);
         return;
       }
 
       const state = generateOAuthState();
       sessionStorage.setItem(OAUTH_STATE_STORAGE_KEY, state);
+      sessionStorage.setItem(OAUTH_PENDING_STORAGE_KEY, '1');
 
       const redirectUri = `${window.location.origin}/login`;
       const params = new URLSearchParams({
@@ -306,11 +356,12 @@ export default function LoginPage() {
 
       window.location.href = `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`;
     } catch {
+      clearOAuthStorage();
       setAlert({
         type: 'error',
         text: 'Tidak dapat terhubung ke backend untuk memulai login Google.',
       });
-      setLoading(false);
+      setGoogleAuthPending(false);
     }
   };
 
@@ -648,7 +699,7 @@ export default function LoginPage() {
 
                 <button
                   type="submit"
-                  disabled={loading}
+                  disabled={loading || googleAuthPending}
                   className="w-full bg-[#1E3F20] hover:bg-[#152e17] disabled:opacity-60 text-white font-bold py-3 rounded-xl transition duration-200 tracking-wider text-sm shadow-md cursor-pointer flex items-center justify-center gap-2"
                 >
                   {loading && <RefreshCw size={15} className="animate-spin" />}
@@ -667,7 +718,7 @@ export default function LoginPage() {
               <button
                 type="button"
                 onClick={handleContinueWithGoogle}
-                disabled={loading}
+                disabled={loading || googleAuthPending}
                 className="w-full bg-white hover:bg-neutral-50 text-neutral-800 border border-neutral-300 hover:border-neutral-400 font-semibold py-3 rounded-xl transition duration-150 text-sm shadow-xs cursor-pointer flex items-center justify-center gap-3 disabled:opacity-50"
               >
                 {googleAuthPending ? (
@@ -675,7 +726,7 @@ export default function LoginPage() {
                 ) : (
                   <GoogleLogo className="w-4 h-4 shrink-0" />
                 )}
-                <span>{googleAuthPending ? 'Memverifikasi akun Google...' : 'Continue with Google'}</span>
+                <span>{googleAuthPending ? 'Memproses Google...' : 'Continue with Google'}</span>
               </button>
 
               {/* Opsi Daftar Admin Baru */}
