@@ -165,6 +165,18 @@ export default function LoginPage() {
       getOAuthParamsFromLocation();
 
     if (!oauthError && !authCode && !accessToken) {
+      const searchParams = new URLSearchParams(window.location.search);
+      const reason = searchParams.get('reason');
+      if (reason === 'auth_required') {
+        window.history.replaceState(null, '', window.location.pathname);
+        queueMicrotask(() => {
+          setAlert({
+            type: 'error',
+            text: 'Silakan login terlebih dahulu untuk mengakses Dashboard.',
+          });
+        });
+      }
+
       if (sessionStorage.getItem(OAUTH_PENDING_STORAGE_KEY) === '1') {
         clearOAuthStorage();
         queueMicrotask(() => {
