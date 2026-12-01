@@ -1,3 +1,5 @@
+import { AUTH_TOKEN_KEY } from './authToken';
+
 export const API_BASE_URL = (
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000"
 ).replace(/\/+$/, "");
@@ -5,7 +7,7 @@ export const API_BASE_URL = (
 export function getAuthToken(): string | null {
   if (typeof window === "undefined") return null;
   try {
-    return localStorage.getItem("prek_auth_token");
+    return localStorage.getItem(AUTH_TOKEN_KEY);
   } catch {
     return null;
   }
