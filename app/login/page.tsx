@@ -40,7 +40,7 @@ function GoogleLogo({ className = 'w-4 h-4' }: { className?: string }) {
   );
 }
 
-type AuthMode = 'login' | 'signup' | 'forgot';
+type AuthMode = 'login' | 'signup' | 'forgot' | 'google-approval';
 
 const OAUTH_STATE_STORAGE_KEY = 'prek_google_oauth_state';
 const OAUTH_PENDING_STORAGE_KEY = 'prek_google_oauth_pending';
@@ -119,6 +119,10 @@ export default function LoginPage() {
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [googleAuthPending, setGoogleAuthPending] = useState(false);
+  const [pendingGoogleUser, setPendingGoogleUser] = useState<{
+    name: string;
+    email: string;
+  } | null>(null);
   const [alert, setAlert] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [countdown, setCountdown] = useState(0);
   const [devOtpHint, setDevOtpHint] = useState<string | null>(null);
@@ -239,7 +243,22 @@ export default function LoginPage() {
 
         const data = await response.json();
 
-        if (response.ok && data.success && data.data?.user) {
+        if (response.ok && data.success && data.requiresApprovalOtp && data.data?.pendingEmail) {
+          setPendingGoogleUser({
+            name: data.data.pendingName || data.data.pendingEmail,
+            email: data.data.pendingEmail,
+          });
+          setOtpCode('');
+          setDevOtpHint(null);
+          setCountdown(60);
+          setMode('google-approval');
+          setAlert({
+            type: 'success',
+            text:
+              data.message ||
+              'Akun Google belum terdaftar. Masukkan kode OTP persetujuan yang dikirimkan ke Admin.',
+          });
+        } else if (response.ok && data.success && data.data?.user) {
           const userObj = data.data.user;
           const jwtToken = data.data.accessToken || data.data.token || data.token;
 
@@ -275,6 +294,9 @@ export default function LoginPage() {
     setMode(target);
     setSignupStep(1);
     setForgotStep(1);
+    if (target !== 'google-approval') {
+      setPendingGoogleUser(null);
+    }
     setAlert(null);
     setOtpCode('');
     setDevOtpHint(null);
@@ -378,6 +400,65 @@ export default function LoginPage() {
   };
 
   // ==========================================
+  // 2B. VERIFIKASI OTP PERSETUJUAN GOOGLE BARU
+  // ==========================================
+  const handleGoogleApprovalVerify = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAlert(null);
+
+    if (!pendingGoogleUser?.email) {
+      switchMode('login');
+      return;
+    }
+
+    if (otpCode.trim().length !== 6) {
+      setAlert({ type: 'error', text: 'Masukkan 6 digit kode OTP secara lengkap!' });
+      return;
+    }
+
+    setGoogleAuthPending(true);
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/auth/google/verify-otp`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: pendingGoogleUser.email,
+          otpCode,
+        }),
+      });
+
+      const data = await response.json();
+
+      if (response.ok && data.success && data.data?.user) {
+        const userObj = data.data.user;
+        const jwtToken = data.data.accessToken || data.data.token || data.token;
+
+        login(mapApiUser(userObj), jwtToken);
+        setAlert({
+          type: 'success',
+          text: `Akses disetujui! Masuk sebagai ${userObj.name}...`,
+        });
+
+        setTimeout(() => {
+          router.push('/dashboard');
+        }, 600);
+      } else {
+        setAlert({
+          type: 'error',
+          text: data.message || 'Kode OTP persetujuan salah atau kedaluwarsa!',
+        });
+      }
+    } catch {
+      setAlert({
+        type: 'error',
+        text: 'Gagal terhubung ke server untuk memverifikasi OTP Google.',
+      });
+    } finally {
+      setGoogleAuthPending(false);
+    }
+  };
+
+  // ==========================================
   // 3. HANDLER SIGN UP: STEP 1 (REQUEST OTP)
   // ==========================================
   const handleSignupRequest = async (e: React.FormEvent) => {
@@ -408,10 +489,12 @@ export default function LoginPage() {
         setSignupStep(2);
         setCountdown(60);
         setOtpCode('');
-        if (data.data?.devOtp) setDevOtpHint(data.data.devOtp);
+        setDevOtpHint(null);
         setAlert({
           type: 'success',
-          text: data.message || `Kode OTP berhasil dikirim ke ${email}.`,
+          text:
+            data.message ||
+            'Kode OTP persetujuan telah dikirimkan ke Admin.',
         });
       } else {
         setAlert({
@@ -572,16 +655,23 @@ export default function LoginPage() {
   // 7. RESEND OTP HANDLER
   // ==========================================
   const handleResendOtp = async () => {
-    if (countdown > 0 || loading) return;
+    if (countdown > 0 || loading || googleAuthPending) return;
     setLoading(true);
     setAlert(null);
 
     const endpoint =
-      mode === 'signup'
-        ? `${API_BASE_URL}/api/auth/signup-request`
-        : `${API_BASE_URL}/api/auth/forgot-password-request`;
+      mode === 'google-approval'
+        ? `${API_BASE_URL}/api/auth/google/resend-otp`
+        : mode === 'signup'
+          ? `${API_BASE_URL}/api/auth/signup-request`
+          : `${API_BASE_URL}/api/auth/forgot-password-request`;
 
-    const bodyData = mode === 'signup' ? { name, email, password } : { email };
+    const bodyData =
+      mode === 'google-approval'
+        ? { email: pendingGoogleUser?.email }
+        : mode === 'signup'
+          ? { name, email, password }
+          : { email };
 
     try {
       const response = await fetch(endpoint, {
@@ -595,7 +685,11 @@ export default function LoginPage() {
         if (data.data?.devOtp) setDevOtpHint(data.data.devOtp);
         setAlert({
           type: 'success',
-          text: 'Kode OTP baru telah dikirimkan ke email Anda.',
+          text:
+            data.message ||
+            (mode === 'forgot'
+              ? 'Kode OTP baru telah dikirimkan ke email Anda.'
+              : 'Kode OTP persetujuan baru telah dikirimkan ke Admin.'),
         });
       } else {
         setAlert({
@@ -835,7 +929,7 @@ export default function LoginPage() {
                 className="w-full mt-2 bg-[#EA580C] hover:bg-[#c2410c] disabled:opacity-60 text-white font-bold py-3 rounded-xl transition duration-200 tracking-wide text-sm shadow-md cursor-pointer flex items-center justify-center gap-2"
               >
                 {loading && <RefreshCw size={15} className="animate-spin" />}
-                {loading ? 'MENGIRIM OTP...' : 'KIRIM KODE OTP KE GMAIL'}
+                {loading ? 'MENGIRIM OTP...' : 'MINTA OTP PERSETUJUAN ADMIN'}
               </button>
 
               <div className="text-center pt-1">
@@ -850,14 +944,16 @@ export default function LoginPage() {
             </form>
           )}
 
-          {/* SIGN UP STEP 2: VERIFIKASI OTP */}
+          {/* SIGN UP STEP 2: VERIFIKASI OTP PERSETUJUAN ADMIN */}
           {mode === 'signup' && signupStep === 2 && (
             <form onSubmit={handleSignupVerify} className="w-full space-y-4 text-center">
               <div>
-                <h3 className="font-display text-lg font-bold text-black">Verifikasi Kode OTP</h3>
-                <p className="text-xs text-neutral-600 mt-1">
-                  Masukkan 6 digit kode yang dikirim ke:<br />
-                  <span className="font-bold text-black">{email}</span>
+                <h3 className="font-display text-lg font-bold text-black">Persetujuan Admin</h3>
+                <p className="text-xs text-neutral-600 mt-1 leading-relaxed">
+                  Calon akun: <span className="font-bold text-black">{email}</span>
+                  <br />
+                  Masukkan 6 digit kode OTP persetujuan yang dikirimkan ke{' '}
+                  <span className="font-bold text-[#EA580C]">Admin</span>:
                 </p>
               </div>
 
@@ -890,6 +986,67 @@ export default function LoginPage() {
               >
                 {loading && <RefreshCw size={15} className="animate-spin" />}
                 {loading ? 'MEMVERIFIKASI...' : 'VERIFIKASI & BUAT AKUN'}
+              </button>
+            </form>
+          )}
+
+          {/* ========================================================= */}
+          {/* MODE 2B: PERSETUJUAN LOGIN GOOGLE PERTAMA KALI (OTP EMAIL UTAMA) */}
+          {/* ========================================================= */}
+          {mode === 'google-approval' && pendingGoogleUser && (
+            <form onSubmit={handleGoogleApprovalVerify} className="w-full space-y-4 text-center">
+              <div className="text-left bg-amber-50 border border-amber-200 rounded-2xl p-3.5">
+                <p className="text-[11px] font-bold uppercase text-amber-800 tracking-wide">
+                  Akun Google Baru Terdeteksi
+                </p>
+                <p className="text-sm font-bold text-black mt-0.5 truncate">
+                  {pendingGoogleUser.name}
+                </p>
+                <p className="text-xs text-neutral-700 truncate font-mono">
+                  {pendingGoogleUser.email}
+                </p>
+              </div>
+
+              <div>
+                <h3 className="font-display text-lg font-bold text-black">Masukkan OTP Admin</h3>
+                <p className="text-xs text-neutral-600 mt-1 leading-relaxed">
+                  Untuk login pertama kali, masukkan 6 digit kode OTP persetujuan yang dikirimkan ke{' '}
+                  <span className="font-bold text-[#EA580C]">Admin</span>:
+                </p>
+              </div>
+
+              <OtpInputBoxes
+                value={otpCode}
+                onChange={setOtpCode}
+                disabled={googleAuthPending || loading}
+              />
+
+              <div className="flex items-center justify-between text-xs px-1">
+                <button
+                  type="button"
+                  onClick={() => switchMode('login')}
+                  className="text-neutral-500 hover:text-black font-semibold cursor-pointer flex items-center gap-1"
+                >
+                  <ArrowLeft size={13} /> Kembali ke Login
+                </button>
+
+                <button
+                  type="button"
+                  disabled={countdown > 0 || loading || googleAuthPending}
+                  onClick={handleResendOtp}
+                  className="text-[#EA580C] disabled:text-neutral-400 font-bold hover:underline cursor-pointer disabled:cursor-not-allowed"
+                >
+                  {countdown > 0 ? `Kirim ulang (${countdown}s)` : 'Kirim Ulang OTP'}
+                </button>
+              </div>
+
+              <button
+                type="submit"
+                disabled={googleAuthPending || loading || otpCode.length !== 6}
+                className="w-full bg-[#1E3F20] hover:bg-[#152e17] disabled:opacity-50 text-white font-bold py-3 rounded-xl transition duration-200 tracking-wider text-sm shadow-md cursor-pointer flex items-center justify-center gap-2"
+              >
+                {googleAuthPending && <RefreshCw size={15} className="animate-spin" />}
+                {googleAuthPending ? 'MEMVERIFIKASI...' : 'VERIFIKASI & MASUK'}
               </button>
             </form>
           )}
