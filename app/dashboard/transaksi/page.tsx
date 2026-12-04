@@ -644,6 +644,34 @@ export default function TransaksiPage() {
 
   const formatRupiah = (val: number) => "Rp " + val.toLocaleString("id-ID");
 
+  const getTotalSubLabel = (tx: Transaction): string => {
+    const isTakeaway =
+      tx.orderType === "Takeaway" || tx.orderType === "Ojol Delivery";
+    const packagingFee = tx.packagingFee ?? 0;
+    const roundingDiff = tx.roundingDiff ?? 0;
+    const hasPackaging =
+      packagingFee > 0 || (isTakeaway && tx.total > tx.subtotal);
+    const remainingDiff = tx.total - tx.subtotal - packagingFee;
+    const hasRounding =
+      roundingDiff !== 0 ||
+      (tx.paymentMethod === "Tunai" && !isTakeaway && tx.total !== tx.subtotal) ||
+      (hasPackaging &&
+        tx.paymentMethod === "Tunai" &&
+        packagingFee > 0 &&
+        remainingDiff !== 0);
+
+    if ((isTakeaway || hasPackaging) && hasRounding) {
+      return "+Bungkus • Pembulatan";
+    }
+    if (isTakeaway || hasPackaging) {
+      return "Takeaway • +Bungkus";
+    }
+    if (hasRounding) {
+      return "Pembulatan";
+    }
+    return "Dine-in";
+  };
+
   // Filter transaksi sesuai periode dan cabang aktif langsung dari MariaDB
   const periodTransactions = useMemo(() => {
     const now = new Date();
@@ -2630,8 +2658,13 @@ export default function TransaksiPage() {
                       <td className="py-3 px-2 text-right font-medium text-[#2A3A2E] whitespace-nowrap tabular-nums">
                         {formatRupiah(tx.subtotal)}
                       </td>
-                      <td className="py-3 px-2 text-right font-bold text-[#143020] whitespace-nowrap tabular-nums">
-                        {formatRupiah(tx.total)}
+                      <td className="py-3 px-2 text-right whitespace-nowrap tabular-nums">
+                        <div className="font-bold text-[#143020]">
+                          {formatRupiah(tx.total)}
+                        </div>
+                        <div className="text-xs text-stone-400 font-normal leading-tight mt-0.5">
+                          {getTotalSubLabel(tx)}
+                        </div>
                       </td>
                       <td className="py-3 px-2 text-center whitespace-nowrap">
                         <span

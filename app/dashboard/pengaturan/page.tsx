@@ -50,8 +50,6 @@ interface BranchStoreSettings {
   jamTutupWeekend: string;
   autoCloseKasir: boolean;
   istirahatSore: boolean;
-  pajakPersen: string;
-  pajakTipe: "termasuk" | "akhir";
   biayaKemasan: string;
   aturanPembulatan: RoundingOption;
   cetakLogo: boolean;
@@ -94,8 +92,6 @@ const DEFAULT_BRANCH_SETTINGS: Record<SingleBranchName, BranchStoreSettings> = {
     jamTutupWeekend: "23:00 WIB",
     autoCloseKasir: true,
     istirahatSore: false,
-    pajakPersen: "10",
-    pajakTipe: "akhir",
     biayaKemasan: "2.000",
     aturanPembulatan: "Kelipatan Rp 500 terdekat",
     cetakLogo: true,
@@ -193,17 +189,20 @@ export default function PengaturanTokoPage() {
           if (parsed && typeof parsed === "object") {
             const savedOutlet =
               parsed["Gerai Utama"] || parsed["Cabang Sudirman Utama"] || {};
+            const cleanSavedOutlet = { ...savedOutlet };
+            delete cleanSavedOutlet.pajakPersen;
+            delete cleanSavedOutlet.pajakTipe;
             const merged: Record<SingleBranchName, BranchStoreSettings> = {
               "Gerai Utama": {
                 ...DEFAULT_BRANCH_SETTINGS["Gerai Utama"],
-                ...savedOutlet,
+                ...cleanSavedOutlet,
               },
             };
             setConfigsByBranch(merged);
             setSavedConfigsByBranch(merged);
           }
         }
-      } catch {}
+      } catch { }
 
       try {
         const res = await fetch(`${API_BASE_URL}/api/settings`, {
@@ -238,8 +237,6 @@ export default function PengaturanTokoPage() {
                     d.istirahatSore !== undefined
                       ? Boolean(d.istirahatSore)
                       : updated[branchKey].istirahatSore,
-                  pajakPersen: String(d.pajakPersen || updated[branchKey].pajakPersen),
-                  pajakTipe: (d.pajakTipe as "termasuk" | "akhir") || updated[branchKey].pajakTipe,
                   biayaKemasan: String(d.biayaKemasan || updated[branchKey].biayaKemasan),
                   aturanPembulatan:
                     (d.aturanPembulatan as RoundingOption) ||
@@ -341,45 +338,23 @@ export default function PengaturanTokoPage() {
   // Kalkulasi Dinamis Struk Thermal 80mm (Section D)
   const receiptSimulation = useMemo(() => {
     const subtotal = 60000; // 38.000 + 12.000 + 10.000
-    const parsedTax = Math.max(
-      0,
-      parseFloat(currentConfig.pajakPersen.replace(",", ".")) || 0
-    );
 
-    let taxNominal = 0;
-    let rawTotal = subtotal;
-
-    if (currentConfig.pajakTipe === "akhir") {
-      taxNominal = Math.round((subtotal * parsedTax) / 100);
-      rawTotal = subtotal + taxNominal;
-    } else {
-      // Harga menu sudah termasuk pajak
-      taxNominal = Math.round(subtotal - subtotal / (1 + parsedTax / 100));
-      rawTotal = subtotal;
-    }
-
-    let finalTotal = rawTotal;
+    let finalTotal = subtotal;
     if (currentConfig.aturanPembulatan === "Kelipatan Rp 100 terdekat") {
-      finalTotal = Math.round(rawTotal / 100) * 100;
+      finalTotal = Math.round(subtotal / 100) * 100;
     } else if (currentConfig.aturanPembulatan === "Kelipatan Rp 500 terdekat") {
-      finalTotal = Math.round(rawTotal / 500) * 500;
+      finalTotal = Math.round(subtotal / 500) * 500;
     } else if (
       currentConfig.aturanPembulatan === "Kelipatan Rp 1.000 terdekat"
     ) {
-      finalTotal = Math.round(rawTotal / 1000) * 1000;
+      finalTotal = Math.round(subtotal / 1000) * 1000;
     }
 
     return {
       subtotal,
-      parsedTax,
-      taxNominal,
       finalTotal,
     };
-  }, [
-    currentConfig.pajakPersen,
-    currentConfig.pajakTipe,
-    currentConfig.aturanPembulatan,
-  ]);
+  }, [currentConfig.aturanPembulatan]);
 
   // Handler Unggah Logo Baru (Section A)
   const handleLogoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -420,8 +395,6 @@ export default function PengaturanTokoPage() {
         jamTutupWeekend: currentConfig.jamTutupWeekend,
         autoCloseKasir: currentConfig.autoCloseKasir,
         istirahatSore: currentConfig.istirahatSore,
-        pajakPersen: currentConfig.pajakPersen,
-        pajakTipe: currentConfig.pajakTipe,
         biayaKemasan: currentConfig.biayaKemasan,
         aturanPembulatan: currentConfig.aturanPembulatan,
         cetakLogo: currentConfig.cetakLogo,
@@ -449,7 +422,7 @@ export default function PengaturanTokoPage() {
       setSavedConfigsByBranch(configsByBranch);
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(configsByBranch));
-      } catch {}
+      } catch { }
       showToast("Perubahan konfigurasi toko berhasil disimpan!");
     } catch {
       showToast("Gagal menyimpan ke penyimpanan lokal browser.", "warning");
@@ -503,13 +476,12 @@ export default function PengaturanTokoPage() {
       {/* Toast Notification */}
       {toastMsg && (
         <div
-          className={`fixed bottom-6 right-6 z-50 px-4 py-3 rounded-xl shadow-xl flex items-center gap-3 text-xs sm:text-sm font-semibold text-white border transition-all ${
-            toastMsg.type === "success"
-              ? "bg-[#102B1B] border-[#285038]"
-              : toastMsg.type === "warning"
-                ? "bg-amber-600 border-amber-500"
-                : "bg-slate-800 border-slate-700"
-          }`}
+          className={`fixed bottom-6 right-6 z-50 px-4 py-3 rounded-xl shadow-xl flex items-center gap-3 text-xs sm:text-sm font-semibold text-white border transition-all ${toastMsg.type === "success"
+            ? "bg-[#102B1B] border-[#285038]"
+            : toastMsg.type === "warning"
+              ? "bg-amber-600 border-amber-500"
+              : "bg-slate-800 border-slate-700"
+            }`}
         >
           <div className="w-6 h-6 rounded-full bg-white/15 flex items-center justify-center shrink-0">
             {toastMsg.type === "warning" ? (
@@ -589,11 +561,10 @@ export default function PengaturanTokoPage() {
       <main className="flex-1 flex flex-col gap-5 px-5 sm:px-8 lg:px-10 py-6 sm:py-7 overflow-x-hidden max-w-full">
         {/* FLOATING ACTION BUTTONS (MURNI HANYA DUA TOMBOL, SELALU MENGIKUTI SCROLL SAMPAI PALING DASAR HALAMAN) */}
         <div
-          className={`fixed top-4 sm:top-5 right-4 sm:right-6 lg:right-10 z-50 flex items-center gap-2.5 transition-all duration-300 ${
-            isScrolled
-              ? "opacity-100 pointer-events-auto translate-y-0"
-              : "opacity-0 pointer-events-none -translate-y-3"
-          }`}
+          className={`fixed top-4 sm:top-5 right-4 sm:right-6 lg:right-10 z-50 flex items-center gap-2.5 transition-all duration-300 ${isScrolled
+            ? "opacity-100 pointer-events-auto translate-y-0"
+            : "opacity-0 pointer-events-none -translate-y-3"
+            }`}
         >
           <button
             type="button"
@@ -921,16 +892,14 @@ export default function PengaturanTokoPage() {
                 onClick={() =>
                   updateField("autoCloseKasir", !currentConfig.autoCloseKasir)
                 }
-                className={`w-11 h-6 inline-flex items-center rounded-full p-1 cursor-pointer transition-colors shrink-0 ${
-                  currentConfig.autoCloseKasir ? "bg-[#0D8A52]" : "bg-gray-300"
-                }`}
+                className={`w-11 h-6 inline-flex items-center rounded-full p-1 cursor-pointer transition-colors shrink-0 ${currentConfig.autoCloseKasir ? "bg-[#0D8A52]" : "bg-gray-300"
+                  }`}
               >
                 <span
-                  className={`bg-white w-4 h-4 rounded-full shadow-xs transform transition-transform ${
-                    currentConfig.autoCloseKasir
-                      ? "translate-x-5"
-                      : "translate-x-0"
-                  }`}
+                  className={`bg-white w-4 h-4 rounded-full shadow-xs transform transition-transform ${currentConfig.autoCloseKasir
+                    ? "translate-x-5"
+                    : "translate-x-0"
+                    }`}
                 />
               </button>
             </div>
@@ -962,7 +931,7 @@ export default function PengaturanTokoPage() {
           </div>
         </section>
 
-        {/* C. Finansial, Pajak PB1 & Biaya Pembungkusan */}
+        {/* C. Finansial & Biaya Pembungkusan */}
         <section className="bg-[#FEFCF8] rounded-2xl p-6 shadow-[0_1px_2px_rgba(20,48,32,0.03)] border border-[#E6DFD2]">
           <div className="flex justify-between items-center mb-6 pb-4 border-b border-[#EDE7DA]">
             <div className="flex items-center gap-3.5">
@@ -970,69 +939,13 @@ export default function PengaturanTokoPage() {
                 C
               </span>
               <h3 className="font-display font-bold text-base text-[#143020]">
-                Finansial, Pajak PB1 &amp; Biaya Pembungkusan
+                Finansial &amp; Biaya Pembungkusan
               </h3>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {/* Col 1: Pajak Restoran (PB1) */}
-            <div className="p-5 rounded-xl bg-[#F8F9FA] border border-neutral-200">
-              <label className="block text-[13px] font-semibold text-black mb-3">
-                Pajak Restoran (PB1)
-              </label>
-              <div className="flex items-center gap-2.5">
-                <input
-                  type="text"
-                  value={currentConfig.pajakPersen}
-                  onChange={(e) => {
-                    const cleaned = e.target.value.replace(/[^0-9.,]/g, "");
-                    const normalized = cleaned.replace(",", ".");
-                    const num = parseFloat(normalized);
-                    if (!Number.isNaN(num) && num > 100) {
-                      updateField("pajakPersen", "100");
-                    } else {
-                      updateField("pajakPersen", cleaned);
-                    }
-                  }}
-                  onBlur={() => {
-                    if (!currentConfig.pajakPersen.trim()) {
-                      updateField("pajakPersen", "0");
-                    }
-                  }}
-                  className="w-20 border border-neutral-300 py-2 px-3 rounded-xl text-xs font-bold bg-white text-black text-center tabular-nums"
-                />
-                <span className="text-[13px] font-semibold text-black">%</span>
-                <span className="text-xs text-neutral-800 font-medium leading-tight">
-                  Tarif pajak restoran standar
-                </span>
-              </div>
-
-              <div className="space-y-2.5 mt-4">
-                <label className="flex items-center gap-2.5 text-xs text-neutral-950 font-medium cursor-pointer">
-                  <input
-                    type="radio"
-                    name="pajak_tipe"
-                    checked={currentConfig.pajakTipe === "termasuk"}
-                    onChange={() => updateField("pajakTipe", "termasuk")}
-                    className="w-4 h-4 accent-blue-600"
-                  />
-                  <span>Harga menu sudah termasuk pajak</span>
-                </label>
-                <label className="flex items-center gap-2.5 text-xs font-semibold text-black cursor-pointer">
-                  <input
-                    type="radio"
-                    name="pajak_tipe"
-                    checked={currentConfig.pajakTipe === "akhir"}
-                    onChange={() => updateField("pajakTipe", "akhir")}
-                    className="w-4 h-4 accent-blue-600"
-                  />
-                  <span>Pajak ditambahkan di akhir nota</span>
-                </label>
-              </div>
-            </div>
-
-            {/* Col 2: Biaya Kemasan Box / Bungkus */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            {/* Col 1: Biaya Kemasan Box / Bungkus */}
             <div className="p-5 rounded-xl bg-[#F8F9FA] border border-neutral-200">
               <div className="flex justify-between items-start gap-2 mb-2">
                 <label className="text-[13px] font-semibold text-black leading-snug">
@@ -1128,144 +1041,142 @@ export default function PengaturanTokoPage() {
             {/* Left Config Controls */}
             <div className="flex-1 flex flex-col justify-between gap-4 w-full">
               <div className="space-y-4">
-              <div>
-                <label className="block text-[13px] font-semibold text-black mb-3">
-                  Pilihan Elemen Header Nota
-                </label>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                  <label className="flex items-center gap-3 p-3.5 rounded-xl bg-[#F8F9FA] border border-neutral-200 text-xs text-black cursor-pointer hover:bg-gray-100/70 transition">
-                    <input
-                      type="checkbox"
-                      checked={currentConfig.cetakLogo}
-                      onChange={(e) =>
-                        updateField("cetakLogo", e.target.checked)
-                      }
-                      className="w-4 h-4 accent-blue-600 rounded"
-                    />
-                    <span className="font-semibold">Cetak Logo PrekDuaDara</span>
-                  </label>
-
-                  <label className="flex items-center gap-3 p-3.5 rounded-xl bg-[#F8F9FA] border border-neutral-200 text-xs text-black cursor-pointer hover:bg-gray-100/70 transition">
-                    <input
-                      type="checkbox"
-                      checked={currentConfig.cetakAlamat}
-                      onChange={(e) =>
-                        updateField("cetakAlamat", e.target.checked)
-                      }
-                      className="w-4 h-4 accent-blue-600 rounded"
-                    />
-                    <span className="font-semibold">
-                      Cetak Alamat &amp; WhatsApp
-                    </span>
-                  </label>
-
-                  <label className="flex items-center gap-3 p-3.5 rounded-xl bg-[#F8F9FA] border border-neutral-200 text-xs text-black cursor-pointer hover:bg-gray-100/70 transition">
-                    <input
-                      type="checkbox"
-                      checked={currentConfig.nomorAntrianBesar}
-                      onChange={(e) =>
-                        updateField("nomorAntrianBesar", e.target.checked)
-                      }
-                      className="w-4 h-4 accent-blue-600 rounded"
-                    />
-                    <span className="font-semibold">
-                      Nomor Antrian Besar (Dapur)
-                    </span>
-                  </label>
-
-                  <label className="flex items-center gap-3 p-3.5 rounded-xl bg-[#F8F9FA] border border-neutral-200 text-xs text-black cursor-pointer hover:bg-gray-100/70 transition">
-                    <input
-                      type="checkbox"
-                      checked={currentConfig.kodeQrisDinamis}
-                      onChange={(e) =>
-                        updateField("kodeQrisDinamis", e.target.checked)
-                      }
-                      className="w-4 h-4 accent-blue-600 rounded"
-                    />
-                    <span className="font-semibold">Kode QRIS Dinamis</span>
-                  </label>
-                  <label className="sm:col-span-2 flex items-center gap-3 p-3.5 rounded-xl bg-[#F8F9FA] border border-neutral-200 text-xs text-black cursor-pointer hover:bg-gray-100/70 transition">
-                    <input
-                      type="checkbox"
-                      checked={currentConfig.cetakDetailPedas ?? true}
-                      onChange={(e) =>
-                        updateField("cetakDetailPedas", e.target.checked)
-                      }
-                      className="w-4 h-4 accent-blue-600 rounded"
-                    />
-                    <span className="font-semibold">
-                      Detail Level Pedas &amp; Sambal
-                    </span>
-                  </label>
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-[13px] font-semibold text-black mb-2">
-                  Pesan Footer Struk (Catatan Penutup)
-                </label>
-                <textarea
-                  rows={2}
-                  value={currentConfig.pesanFooter}
-                  onChange={(e) => updateField("pesanFooter", e.target.value)}
-                  className="w-full border border-neutral-300 px-3.5 py-2 rounded-xl text-xs font-medium text-black bg-white resize-none focus:outline-none focus:border-[#D97706]"
-                />
-                <p className="text-xs text-neutral-800 font-medium mt-1.5">
-                  Tercetak di bagian paling bawah struk setelah total
-                  pembayaran.
-                </p>
-              </div>
-
-              <div className="p-4 sm:p-5 rounded-xl bg-[#F8F9FA] border border-neutral-200 flex items-center justify-between gap-4">
                 <div>
-                  <p className="text-[13px] font-semibold text-black">
-                    Auto-Print Setelah Pembayaran Lunas
-                  </p>
-                  <p className="text-xs text-neutral-800 font-medium mt-1">
-                    Langsung mengirim perintah cetak tanpa konfirmasi kasir
+                  <label className="block text-[13px] font-semibold text-black mb-3">
+                    Pilihan Elemen Header Nota
+                  </label>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    <label className="flex items-center gap-3 p-3.5 rounded-xl bg-[#F8F9FA] border border-neutral-200 text-xs text-black cursor-pointer hover:bg-gray-100/70 transition">
+                      <input
+                        type="checkbox"
+                        checked={currentConfig.cetakLogo}
+                        onChange={(e) =>
+                          updateField("cetakLogo", e.target.checked)
+                        }
+                        className="w-4 h-4 accent-blue-600 rounded"
+                      />
+                      <span className="font-semibold">Cetak Logo PrekDuaDara</span>
+                    </label>
+
+                    <label className="flex items-center gap-3 p-3.5 rounded-xl bg-[#F8F9FA] border border-neutral-200 text-xs text-black cursor-pointer hover:bg-gray-100/70 transition">
+                      <input
+                        type="checkbox"
+                        checked={currentConfig.cetakAlamat}
+                        onChange={(e) =>
+                          updateField("cetakAlamat", e.target.checked)
+                        }
+                        className="w-4 h-4 accent-blue-600 rounded"
+                      />
+                      <span className="font-semibold">
+                        Cetak Alamat &amp; WhatsApp
+                      </span>
+                    </label>
+
+                    <label className="flex items-center gap-3 p-3.5 rounded-xl bg-[#F8F9FA] border border-neutral-200 text-xs text-black cursor-pointer hover:bg-gray-100/70 transition">
+                      <input
+                        type="checkbox"
+                        checked={currentConfig.nomorAntrianBesar}
+                        onChange={(e) =>
+                          updateField("nomorAntrianBesar", e.target.checked)
+                        }
+                        className="w-4 h-4 accent-blue-600 rounded"
+                      />
+                      <span className="font-semibold">
+                        Nomor Antrian Besar (Dapur)
+                      </span>
+                    </label>
+
+                    <label className="flex items-center gap-3 p-3.5 rounded-xl bg-[#F8F9FA] border border-neutral-200 text-xs text-black cursor-pointer hover:bg-gray-100/70 transition">
+                      <input
+                        type="checkbox"
+                        checked={currentConfig.kodeQrisDinamis}
+                        onChange={(e) =>
+                          updateField("kodeQrisDinamis", e.target.checked)
+                        }
+                        className="w-4 h-4 accent-blue-600 rounded"
+                      />
+                      <span className="font-semibold">Kode QRIS Dinamis</span>
+                    </label>
+                    <label className="sm:col-span-2 flex items-center gap-3 p-3.5 rounded-xl bg-[#F8F9FA] border border-neutral-200 text-xs text-black cursor-pointer hover:bg-gray-100/70 transition">
+                      <input
+                        type="checkbox"
+                        checked={currentConfig.cetakDetailPedas ?? true}
+                        onChange={(e) =>
+                          updateField("cetakDetailPedas", e.target.checked)
+                        }
+                        className="w-4 h-4 accent-blue-600 rounded"
+                      />
+                      <span className="font-semibold">
+                        Detail Level Pedas &amp; Sambal
+                      </span>
+                    </label>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-[13px] font-semibold text-black mb-2">
+                    Pesan Footer Struk (Catatan Penutup)
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={currentConfig.pesanFooter}
+                    onChange={(e) => updateField("pesanFooter", e.target.value)}
+                    className="w-full border border-neutral-300 px-3.5 py-2 rounded-xl text-xs font-medium text-black bg-white resize-none focus:outline-none focus:border-[#D97706]"
+                  />
+                  <p className="text-xs text-neutral-800 font-medium mt-1.5">
+                    Tercetak di bagian paling bawah struk setelah total
+                    pembayaran.
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() =>
-                    updateField("autoPrintLunas", !currentConfig.autoPrintLunas)
-                  }
-                  className={`w-11 h-6 inline-flex items-center rounded-full p-1 cursor-pointer transition-colors shrink-0 ${
-                    currentConfig.autoPrintLunas
+
+                <div className="p-4 sm:p-5 rounded-xl bg-[#F8F9FA] border border-neutral-200 flex items-center justify-between gap-4">
+                  <div>
+                    <p className="text-[13px] font-semibold text-black">
+                      Auto-Print Setelah Pembayaran Lunas
+                    </p>
+                    <p className="text-xs text-neutral-800 font-medium mt-1">
+                      Langsung mengirim perintah cetak tanpa konfirmasi kasir
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      updateField("autoPrintLunas", !currentConfig.autoPrintLunas)
+                    }
+                    className={`w-11 h-6 inline-flex items-center rounded-full p-1 cursor-pointer transition-colors shrink-0 ${currentConfig.autoPrintLunas
                       ? "bg-[#0D8A52]"
                       : "bg-gray-300"
-                  }`}
-                >
-                  <span
-                    className={`bg-white w-4 h-4 rounded-full shadow-xs transform transition-transform ${
-                      currentConfig.autoPrintLunas
+                      }`}
+                  >
+                    <span
+                      className={`bg-white w-4 h-4 rounded-full shadow-xs transform transition-transform ${currentConfig.autoPrintLunas
                         ? "translate-x-5"
                         : "translate-x-0"
-                    }`}
-                  />
-                </button>
-              </div>
+                        }`}
+                    />
+                  </button>
+                </div>
 
-              <div className="bg-[#F8F9FA] border border-neutral-200 rounded-xl p-3.5 w-full">
-                <label className="block text-[13px] font-semibold text-black mb-2">
-                  Jumlah Salinan Cetak
-                </label>
-                <select
-                  value={currentConfig.jumlahSalinanStruk ?? "1x (Pelanggan)"}
-                  onChange={(e) =>
-                    updateField(
-                      "jumlahSalinanStruk",
-                      e.target.value as BranchStoreSettings["jumlahSalinanStruk"]
-                    )
-                  }
-                  className="w-full border border-neutral-400 px-3 py-2 rounded-xl text-xs font-semibold text-black bg-white focus:outline-none focus:border-[#D97706]"
-                >
-                  <option value="1x (Pelanggan)">1x (Pelanggan)</option>
-                  <option value="2x (Pelanggan & Dapur)">
-                    2x (Pelanggan &amp; Dapur)
-                  </option>
-                </select>
-              </div>
+                <div className="bg-[#F8F9FA] border border-neutral-200 rounded-xl p-3.5 w-full">
+                  <label className="block text-[13px] font-semibold text-black mb-2">
+                    Jumlah Salinan Cetak
+                  </label>
+                  <select
+                    value={currentConfig.jumlahSalinanStruk ?? "1x (Pelanggan)"}
+                    onChange={(e) =>
+                      updateField(
+                        "jumlahSalinanStruk",
+                        e.target.value as BranchStoreSettings["jumlahSalinanStruk"]
+                      )
+                    }
+                    className="w-full border border-neutral-400 px-3 py-2 rounded-xl text-xs font-semibold text-black bg-white focus:outline-none focus:border-[#D97706]"
+                  >
+                    <option value="1x (Pelanggan)">1x (Pelanggan)</option>
+                    <option value="2x (Pelanggan & Dapur)">
+                      2x (Pelanggan &amp; Dapur)
+                    </option>
+                  </select>
+                </div>
               </div>
 
               <div className="p-3.5 rounded-xl bg-[#F8F9FA] border border-neutral-200 flex flex-wrap items-center justify-between gap-3">
@@ -1385,19 +1296,10 @@ export default function PengaturanTokoPage() {
 
                 <div className="border-t border-dashed border-neutral-300 my-2"></div>
 
-                <div className="flex justify-between text-[10px] text-neutral-950 mb-0.5">
+                <div className="flex justify-between text-[10px] text-neutral-950 mb-1">
                   <span>Subtotal</span>
                   <span>
                     {receiptSimulation.subtotal.toLocaleString("id-ID")}
-                  </span>
-                </div>
-                <div className="flex justify-between text-[10px] text-neutral-950 mb-1">
-                  <span>
-                    PB1 ({currentConfig.pajakPersen || "0"}%
-                    {currentConfig.pajakTipe === "termasuk" ? " Incl." : ""})
-                  </span>
-                  <span>
-                    {receiptSimulation.taxNominal.toLocaleString("id-ID")}
                   </span>
                 </div>
 
@@ -1452,11 +1354,10 @@ export default function PengaturanTokoPage() {
               </h3>
             </div>
             <span
-              className={`text-xs font-semibold px-3.5 py-1.5 rounded-full border ${
-                activeChannelCount === 4
-                  ? "text-[#14532D] bg-[#E6F4EC] border-[#B2DEC2]"
-                  : "text-[#B86A14] bg-[#FBEBD7] border-[#F0D4B0]"
-              }`}
+              className={`text-xs font-semibold px-3.5 py-1.5 rounded-full border ${activeChannelCount === 4
+                ? "text-[#14532D] bg-[#E6F4EC] border-[#B2DEC2]"
+                : "text-[#B86A14] bg-[#FBEBD7] border-[#F0D4B0]"
+                }`}
             >
               {activeChannelCount === 4
                 ? "Semua Channel Aktif"
@@ -1483,16 +1384,14 @@ export default function PengaturanTokoPage() {
               <button
                 type="button"
                 onClick={() => handleToggleChannel("channelTunai")}
-                className={`w-11 h-6 inline-flex items-center rounded-full p-1 cursor-pointer transition-colors shrink-0 ${
-                  currentConfig.channelTunai ? "bg-[#0D8A52]" : "bg-gray-300"
-                }`}
+                className={`w-11 h-6 inline-flex items-center rounded-full p-1 cursor-pointer transition-colors shrink-0 ${currentConfig.channelTunai ? "bg-[#0D8A52]" : "bg-gray-300"
+                  }`}
               >
                 <span
-                  className={`bg-white w-4 h-4 rounded-full shadow-xs transform transition-transform ${
-                    currentConfig.channelTunai
-                      ? "translate-x-5"
-                      : "translate-x-0"
-                  }`}
+                  className={`bg-white w-4 h-4 rounded-full shadow-xs transform transition-transform ${currentConfig.channelTunai
+                    ? "translate-x-5"
+                    : "translate-x-0"
+                    }`}
                 />
               </button>
             </div>
@@ -1512,16 +1411,14 @@ export default function PengaturanTokoPage() {
               <button
                 type="button"
                 onClick={() => handleToggleChannel("channelQris")}
-                className={`w-11 h-6 inline-flex items-center rounded-full p-1 cursor-pointer transition-colors shrink-0 ${
-                  currentConfig.channelQris ? "bg-[#0D8A52]" : "bg-gray-300"
-                }`}
+                className={`w-11 h-6 inline-flex items-center rounded-full p-1 cursor-pointer transition-colors shrink-0 ${currentConfig.channelQris ? "bg-[#0D8A52]" : "bg-gray-300"
+                  }`}
               >
                 <span
-                  className={`bg-white w-4 h-4 rounded-full shadow-xs transform transition-transform ${
-                    currentConfig.channelQris
-                      ? "translate-x-5"
-                      : "translate-x-0"
-                  }`}
+                  className={`bg-white w-4 h-4 rounded-full shadow-xs transform transition-transform ${currentConfig.channelQris
+                    ? "translate-x-5"
+                    : "translate-x-0"
+                    }`}
                 />
               </button>
             </div>
@@ -1544,16 +1441,14 @@ export default function PengaturanTokoPage() {
               <button
                 type="button"
                 onClick={() => handleToggleChannel("channelEdc")}
-                className={`w-11 h-6 inline-flex items-center rounded-full p-1 cursor-pointer transition-colors shrink-0 ${
-                  currentConfig.channelEdc ? "bg-[#0D8A52]" : "bg-gray-300"
-                }`}
+                className={`w-11 h-6 inline-flex items-center rounded-full p-1 cursor-pointer transition-colors shrink-0 ${currentConfig.channelEdc ? "bg-[#0D8A52]" : "bg-gray-300"
+                  }`}
               >
                 <span
-                  className={`bg-white w-4 h-4 rounded-full shadow-xs transform transition-transform ${
-                    currentConfig.channelEdc
-                      ? "translate-x-5"
-                      : "translate-x-0"
-                  }`}
+                  className={`bg-white w-4 h-4 rounded-full shadow-xs transform transition-transform ${currentConfig.channelEdc
+                    ? "translate-x-5"
+                    : "translate-x-0"
+                    }`}
                 />
               </button>
             </div>
@@ -1576,16 +1471,14 @@ export default function PengaturanTokoPage() {
               <button
                 type="button"
                 onClick={() => handleToggleChannel("channelOjol")}
-                className={`w-11 h-6 inline-flex items-center rounded-full p-1 cursor-pointer transition-colors shrink-0 ${
-                  currentConfig.channelOjol ? "bg-[#0D8A52]" : "bg-gray-300"
-                }`}
+                className={`w-11 h-6 inline-flex items-center rounded-full p-1 cursor-pointer transition-colors shrink-0 ${currentConfig.channelOjol ? "bg-[#0D8A52]" : "bg-gray-300"
+                  }`}
               >
                 <span
-                  className={`bg-white w-4 h-4 rounded-full shadow-xs transform transition-transform ${
-                    currentConfig.channelOjol
-                      ? "translate-x-5"
-                      : "translate-x-0"
-                  }`}
+                  className={`bg-white w-4 h-4 rounded-full shadow-xs transform transition-transform ${currentConfig.channelOjol
+                    ? "translate-x-5"
+                    : "translate-x-0"
+                    }`}
                 />
               </button>
             </div>

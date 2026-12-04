@@ -27,6 +27,8 @@ export interface Transaction {
   totalItems: number;
   subtotal: number;
   diskon: number;
+  packagingFee?: number;
+  roundingDiff?: number;
   total: number;
   cashReceived?: number;
   changeAmount?: number;
@@ -100,6 +102,13 @@ interface RawTransaction {
   itemsSummary?: string;
   sambal?: string | null;
   totalItems?: number | string;
+  subtotal?: number | string;
+  packagingFee?: number | string;
+  packaging_fee?: number | string;
+  roundingDiff?: number | string;
+  rounding_diff?: number | string;
+  orderType?: string;
+  order_type?: string;
   total?: number | string;
   cashReceived?: number | string;
   cash_received?: number | string;
@@ -201,6 +210,34 @@ export function TransactionProvider({ children }: { children: React.ReactNode })
                     : String(tx.itemsSummary)
                   : 'Ayam Geprek Bakar + Es Teh';
 
+            const parsedItemsSubtotal = parsedItems.reduce(
+              (sum, it) => sum + (Number(it.subtotal) || 0),
+              0
+            );
+            const rawTotalVal = Number(tx.total) || 0;
+            const resolvedSubtotal =
+              tx.subtotal !== undefined && tx.subtotal !== null && Number(tx.subtotal) > 0
+                ? Number(tx.subtotal)
+                : parsedItemsSubtotal > 0
+                  ? parsedItemsSubtotal
+                  : rawTotalVal;
+            const rawOrderType = String(tx.orderType || tx.order_type || '').toLowerCase();
+            const resolvedOrderType: Transaction['orderType'] =
+              rawOrderType.includes('ojol') ||
+              rawOrderType.includes('delivery') ||
+              rawOrderType.includes('grab') ||
+              rawOrderType.includes('gojek')
+                ? 'Ojol Delivery'
+                : rawOrderType.includes('takeaway') ||
+                    rawOrderType.includes('bungkus') ||
+                    rawOrderType.includes('bawa pulang')
+                  ? 'Takeaway'
+                  : 'Dine-In';
+            const resolvedPackagingFee =
+              Number(tx.packagingFee ?? tx.packaging_fee) || 0;
+            const resolvedRoundingDiff =
+              Number(tx.roundingDiff ?? tx.rounding_diff) || 0;
+
             return {
               id: tx.id.startsWith('#') ? tx.id : `#${tx.id}`,
               time: tx.time ? (tx.time.includes(':') ? tx.time : `${tx.time}:00`) : '12:00:00',
@@ -213,9 +250,11 @@ export function TransactionProvider({ children }: { children: React.ReactNode })
               items: parsedItems,
               sambalSummary: sambalSummary || undefined,
               totalItems: Number(tx.totalItems) || 1,
-              subtotal: Number(tx.total) || 0,
+              subtotal: resolvedSubtotal,
               diskon: 0,
-              total: Number(tx.total) || 0,
+              packagingFee: resolvedPackagingFee,
+              roundingDiff: resolvedRoundingDiff,
+              total: rawTotalVal,
               cashReceived:
                 tx.cashReceived !== undefined && tx.cashReceived !== null
                   ? Number(tx.cashReceived)
@@ -223,7 +262,7 @@ export function TransactionProvider({ children }: { children: React.ReactNode })
                     ? Number(tx.cash_received)
                     : isQris
                       ? undefined
-                      : Number(tx.total) || 0,
+                      : rawTotalVal,
               changeAmount:
                 tx.changeAmount !== undefined && tx.changeAmount !== null
                   ? Number(tx.changeAmount)
@@ -233,7 +272,7 @@ export function TransactionProvider({ children }: { children: React.ReactNode })
               paymentMethod: isQris ? 'QRIS' : 'Tunai',
               status: 'Berhasil',
               branch: 'Gerai Pusat',
-              orderType: 'Dine-In',
+              orderType: resolvedOrderType,
               addons: sambalSummary
                 ? `Sambal: ${sambalSummary}`
                 : `Dilayani oleh ${tx.cashier || 'Kasir'}`,
