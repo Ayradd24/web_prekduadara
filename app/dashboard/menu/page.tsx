@@ -750,31 +750,6 @@ export default function ManajemenMenuPage() {
           </h1>
 
           <div className="flex items-center gap-2.5 flex-wrap shrink-0">
-            <button
-              type="button"
-              onClick={() => {
-                loadProductsFromDB();
-                showToast("Menyegarkan daftar menu dari database...", "info");
-              }}
-              className="h-9 px-4 rounded-full border border-[#1E4A2D] bg-[#FEFCF8] hover:bg-[#ECF5EE] text-[#143020] text-xs font-semibold transition cursor-pointer whitespace-nowrap shrink-0"
-            >
-              {isLoading ? "Memuat..." : "Segarkan Data"}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                handleResetForm();
-                const el = document.getElementById("form-menu-cepat");
-                el?.scrollIntoView({ behavior: "smooth", block: "nearest" });
-                setTimeout(() => nameInputRef.current?.focus(), 120);
-              }}
-              className="h-9 px-4 rounded-full bg-[#194528] hover:bg-[#12331D] text-white font-semibold text-xs shadow-2xs transition cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5 shrink-0"
-            >
-              <PlusCircle size={14} />
-              <span>Tambah Menu Baru</span>
-            </button>
-
             <div className="h-9 flex items-center gap-2 px-3.5 bg-[#E6F4EC] border border-[#B2DEC2] text-[#14532D] text-[11px] font-semibold tracking-wide rounded-full shrink-0 whitespace-nowrap">
               <span className="w-2 h-2 rounded-full bg-[#16A34A] animate-pulse shrink-0" />
               <span>ONLINE SYNC</span>
