@@ -1,9 +1,10 @@
 'use client';
 
 import React, { useState, useMemo, useRef, useEffect } from 'react';
-import Image from 'next/image';
 import Sidebar from '@/components/Sidebar';
+import { useAuth } from '@/context/AuthContext';
 import { useTransactions, Transaction } from '@/context/TransactionContext';
+import { API_BASE_URL, getAuthHeaders } from '@/lib/api';
 import {
   Printer,
   RotateCcw,
@@ -12,11 +13,17 @@ import {
   X,
   ChevronDown,
   User,
+  Search,
+  CreditCard,
+  BarChart2,
+  Coins,
+  Calendar,
 } from 'lucide-react';
 
 const ITEMS_PER_PAGE = 5;
 
 export default function DashboardPage() {
+  const { user } = useAuth();
   const {
     transactions,
     filteredTransactions,
@@ -36,6 +43,7 @@ export default function DashboardPage() {
   const [selectedTx, setSelectedTx] = useState<Transaction | null>(null);
   const [currentPage, setCurrentPage] = useState<number>(1);
   const [filterPeriod, setFilterPeriod] = useState<string>('Hari Ini');
+  const [registeredCashiers, setRegisteredCashiers] = useState<string[]>([]);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const showToast = (msg: string) => {
@@ -61,15 +69,46 @@ export default function DashboardPage() {
     return 'Rp ' + val.toLocaleString('id-ID');
   };
 
-  // Daftar nama kasir unik secara dinamis dari transaksi
+  useEffect(() => {
+    let active = true;
+    const loadCashiers = async () => {
+      try {
+        const res = await fetch(`${API_BASE_URL}/api/cashiers`, {
+          cache: 'no-store',
+          headers: getAuthHeaders(),
+        });
+        const json = await res.json();
+        if (active && res.ok && json.success && Array.isArray(json.data)) {
+          const names = (json.data as Array<{ name?: string }>)
+            .map((row) => String(row.name || '').trim())
+            .filter(Boolean);
+          setRegisteredCashiers(names);
+        }
+      } catch {
+        // fallback ke nama kasir dari riwayat transaksi
+      }
+    };
+    void loadCashiers();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Daftar nama kasir unik: gabungan data kasir terdaftar (/api/cashiers) & riwayat transaksi
   const cashierOptions = useMemo(() => {
-    const unique = new Set<string>();
-    transactions.forEach((tx) => {
-      const name = tx.cashier?.trim();
-      if (name) unique.add(name);
-    });
-    return Array.from(unique).sort((a, b) => a.localeCompare(b, 'id-ID'));
-  }, [transactions]);
+    const seen = new Map<string, string>();
+    const addName = (raw?: string) => {
+      const clean = raw?.trim();
+      if (!clean) return;
+      const key = clean.toLowerCase();
+      if (!seen.has(key)) {
+        seen.set(key, clean);
+      }
+    };
+    registeredCashiers.forEach(addName);
+    transactions.forEach((tx) => addName(tx.cashier));
+    return Array.from(seen.values());
+  }, [registeredCashiers, transactions]);
 
   // Statistik KPI Ringkasan diambil real-time dari data backend/transaksi (Hari Ini)
   const dashboardStats = useMemo(() => {
@@ -203,10 +242,10 @@ export default function DashboardPage() {
   };
 
   return (
-    <div className="min-h-screen print:min-h-0 bg-[#FAF6E9] print:bg-white flex p-4 sm:p-6 print:p-0 gap-6 font-sans items-start text-black">
+    <div className="min-h-screen print:min-h-0 bg-[#FAF6EC] print:bg-white flex font-sans items-stretch text-[#143020]">
       {/* Notifikasi Toast Modern (Pojok Kanan Bawah) */}
       {toastMessage && (
-        <div className="print:hidden fixed bottom-6 right-6 z-50 bg-[#2D452B] text-white border border-[#415C3E] px-4 py-3 rounded-xl shadow-xl flex items-center gap-3 text-xs sm:text-sm font-bold transition-all">
+        <div className="print:hidden fixed bottom-6 right-6 z-50 bg-[#102B1B] text-[#F4EFE4] border border-[#285038] px-4 py-3 rounded-xl shadow-xl flex items-center gap-3 text-xs sm:text-sm font-semibold transition-all">
           <div className="w-6 h-6 rounded-full bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center text-emerald-300 shrink-0">
             <CheckCircle2 size={15} />
           </div>
@@ -392,61 +431,48 @@ export default function DashboardPage() {
       </div>
 
       {/* 2. KONTEN UTAMA (KANAN) */}
-      <main className="flex-1 flex flex-col gap-5 overflow-x-hidden max-w-full print:overflow-visible">
-        {/* Header Dashboard: Admin / Owner & Online Sync */}
-        <header className="bg-white rounded-2xl px-6 py-4 shadow-sm border border-neutral-200 flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <Image
-              src="/logo.png"
-              alt="Logo PrekDuaDara"
-              width={40}
-              height={40}
-              className="w-10 h-10 rounded-full object-cover border border-neutral-200 shadow-xs shrink-0"
-            />
-            <div>
-              <div className="font-display font-bold text-lg text-[#EA8E18] tracking-tight leading-tight">
-                PrekDuaDara
-              </div>
-              <div className="text-xs text-neutral-800 font-medium leading-tight mt-0.5">
-                Ringkasan &amp; Daftar Transaksi Kasir
-              </div>
-            </div>
-          </div>
+      <main className="flex-1 flex flex-col gap-5 px-5 sm:px-8 lg:px-10 py-6 sm:py-7 print:p-0 overflow-x-hidden max-w-full print:overflow-visible">
+        {/* Editorial Top Header Bar (Sejajar 1 Baris dengan Aksi Kanan) */}
+        <header className="flex flex-wrap items-center justify-between gap-4">
+          <h1 className="font-display text-2xl sm:text-[1.85rem] xl:text-[2.1rem] font-bold text-[#143020] tracking-tight leading-tight">
+            Ringkasan &amp; Daftar Transaksi Kasir
+          </h1>
 
-          <div className="print:hidden flex items-center gap-3 flex-wrap sm:flex-nowrap shrink-0">
+          {/* Aksi Header: Cetak Laporan, Export Excel, Online Sync, Profil Admin */}
+          <div className="print:hidden flex items-center gap-2.5 flex-wrap shrink-0">
             <button
               type="button"
               onClick={() => window.print()}
-              className="h-9 px-3.5 border border-neutral-400 bg-white text-black rounded-xl text-xs font-semibold hover:bg-gray-50 cursor-pointer transition whitespace-nowrap shrink-0"
+              className="h-9 px-4 rounded-full border border-[#1E4A2D] bg-[#FEFCF8] hover:bg-[#ECF5EE] text-[#143020] text-xs font-semibold cursor-pointer transition whitespace-nowrap shrink-0"
             >
               Cetak Laporan
             </button>
             <button
               type="button"
               onClick={handleExportExcel}
-              className="h-9 px-3.5 border border-emerald-300 bg-emerald-50 text-emerald-800 rounded-xl text-xs font-semibold hover:bg-emerald-100 cursor-pointer transition whitespace-nowrap shrink-0"
+              className="h-9 px-4 rounded-full bg-[#194528] hover:bg-[#12331D] text-white text-xs font-semibold shadow-2xs cursor-pointer transition whitespace-nowrap shrink-0"
             >
               Export Excel
             </button>
 
             {/* Online Sync Pill */}
-            <div className="h-9 flex items-center gap-2 px-3.5 bg-[#E8F8F0] border border-[#A7F3D0] text-[#047857] text-xs font-semibold rounded-full shrink-0 whitespace-nowrap">
-              <span className="w-2 h-2 rounded-full bg-[#10B981] animate-pulse shrink-0"></span>
+            <div className="h-9 flex items-center gap-2 px-3.5 bg-[#E6F4EC] border border-[#B2DEC2] text-[#14532D] text-[11px] font-semibold tracking-wide rounded-full shrink-0 whitespace-nowrap">
+              <span className="w-2 h-2 rounded-full bg-[#16A34A] animate-pulse shrink-0" />
               <span>ONLINE SYNC</span>
             </div>
 
             {/* User Profile: Admin / Owner */}
-            <div className="flex items-center gap-2.5 pl-3 border-l border-neutral-200 shrink-0">
+            <div className="flex items-center gap-2.5 pl-2.5 shrink-0">
               <div className="text-right">
-                <div className="text-xs font-semibold text-black leading-tight whitespace-nowrap">
-                  Admin
+                <div className="text-xs font-bold text-[#143020] leading-tight whitespace-nowrap">
+                  {user?.name || 'Admin'}
                 </div>
-                <div className="text-[11px] text-[#EA8E18] font-medium leading-tight mt-0.5 whitespace-nowrap">
-                  Owner
+                <div className="text-[11px] text-[#C87B28] font-medium leading-tight mt-0.5 whitespace-nowrap">
+                  {user?.role || 'Owner'}
                 </div>
               </div>
-              <div className="w-9 h-9 rounded-full bg-gradient-to-tr from-[#EA8E18] to-[#FBBF24] text-white font-semibold text-xs flex items-center justify-center shadow-xs shrink-0">
-                <User size={16} />
+              <div className="w-9 h-9 rounded-full bg-[#EE9B2B] text-white font-semibold text-xs flex items-center justify-center shadow-2xs shrink-0">
+                <User size={16} strokeWidth={2} />
               </div>
             </div>
           </div>
@@ -462,64 +488,87 @@ export default function DashboardPage() {
         </header>
 
         {/* 4 KARTU RINGKASAN SERAGAM (REAL-TIME DARI BACKEND MARIADB) */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 print:grid-cols-4 gap-4 print:gap-3">
+        <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 print:grid-cols-4 gap-4 print:gap-3">
           {/* Card 1: Total Transaksi Hari Ini */}
-          <div className="bg-white p-5 print:p-3.5 print:break-inside-avoid print:shadow-none print:min-h-0 rounded-2xl border border-neutral-200 shadow-sm">
-            <p className="text-[11px] font-semibold text-neutral-700 uppercase tracking-wider whitespace-nowrap">
-              Total Transaksi Hari Ini
-            </p>
-            <h2 className="font-sans text-2xl print:text-lg font-extrabold text-black mt-2 whitespace-nowrap tabular-nums">
+          <div className="bg-[#FEFCF8] p-5 print:p-3.5 print:break-inside-avoid print:shadow-none print:min-h-0 rounded-2xl border border-[#E6DFD2] shadow-[0_1px_2px_rgba(20,48,32,0.03)] flex flex-col justify-between">
+            <div className="flex items-start justify-between gap-2">
+              <p className="text-[11px] font-bold text-[#1D3526] uppercase tracking-[0.06em] leading-snug">
+                Total Transaksi Hari Ini
+              </p>
+              <span className="w-8 h-8 rounded-full bg-[#FBEBD7] text-[#DF7B17] flex items-center justify-center shrink-0 print:hidden">
+                <CreditCard size={15} strokeWidth={1.85} />
+              </span>
+            </div>
+            <h2 className="font-sans text-[1.75rem] print:text-lg font-extrabold text-[#DF7B17] mt-2.5 leading-none whitespace-nowrap tabular-nums">
               {dashboardStats.totalCount}
             </h2>
-            <p className="text-xs text-emerald-700 font-medium mt-1.5">
+            <p className="text-xs text-[#D67617] font-semibold mt-2">
               {dashboardStats.tunaiCount} Tunai • {dashboardStats.qrisCount} QRIS
             </p>
           </div>
 
           {/* Card 2: Total Omset Bruto */}
-          <div className="bg-white p-5 print:p-3.5 print:break-inside-avoid print:shadow-none print:min-h-0 rounded-2xl border border-neutral-200 shadow-sm">
-            <p className="text-[11px] font-semibold text-neutral-700 uppercase tracking-wider whitespace-nowrap">
-              Total Omset Bruto
-            </p>
-            <h2 className="font-sans text-2xl print:text-lg font-extrabold text-black mt-2 whitespace-nowrap tabular-nums">
+          <div className="bg-[#FEFCF8] p-5 print:p-3.5 print:break-inside-avoid print:shadow-none print:min-h-0 rounded-2xl border border-[#E6DFD2] shadow-[0_1px_2px_rgba(20,48,32,0.03)] flex flex-col justify-between">
+            <div className="flex items-start justify-between gap-2">
+              <p className="text-[11px] font-bold text-[#1D3526] uppercase tracking-[0.06em] leading-snug">
+                Total Omset Bruto
+              </p>
+              <span className="w-8 h-8 rounded-full bg-[#FBEBD7] text-[#DF7B17] flex items-center justify-center shrink-0 print:hidden">
+                <BarChart2 size={15} strokeWidth={1.85} />
+              </span>
+            </div>
+            <h2 className="font-sans text-[1.75rem] print:text-lg font-extrabold text-[#DF7B17] mt-2.5 leading-none whitespace-nowrap tabular-nums">
               {formatRupiah(dashboardStats.totalOmset)}
             </h2>
-            <p className="text-xs text-neutral-800 font-medium mt-1.5">
+            <p className="text-xs text-[#2B3B2F] font-medium mt-2">
               Tunai: {formatRupiah(dashboardStats.tunaiOmset)} | QRIS: {formatRupiah(dashboardStats.qrisOmset)}
             </p>
           </div>
 
           {/* Card 3: Pembayaran QRIS Digital */}
-          <div className="bg-white p-5 print:p-3.5 print:break-inside-avoid print:shadow-none print:min-h-0 rounded-2xl border border-neutral-200 shadow-sm">
-            <p className="text-[11px] font-semibold text-neutral-700 uppercase tracking-wider whitespace-nowrap">
-              Pembayaran QRIS Digital
-            </p>
-            <h2 className="font-sans text-2xl print:text-lg font-extrabold text-black mt-2 whitespace-nowrap tabular-nums">
+          <div className="bg-[#FEFCF8] p-5 print:p-3.5 print:break-inside-avoid print:shadow-none print:min-h-0 rounded-2xl border border-[#E6DFD2] shadow-[0_1px_2px_rgba(20,48,32,0.03)] flex flex-col justify-between">
+            <div className="flex items-start justify-between gap-2">
+              <p className="text-[11px] font-bold text-[#1D3526] uppercase tracking-[0.06em] leading-snug">
+                Pembayaran QRIS Digital
+              </p>
+              <span className="w-8 h-8 rounded-full bg-[#FBEBD7] text-[#DF7B17] flex items-center justify-center shrink-0 print:hidden">
+                <Coins size={15} strokeWidth={1.85} />
+              </span>
+            </div>
+            <h2 className="font-sans text-[1.75rem] print:text-lg font-extrabold text-[#DF7B17] mt-2.5 leading-none whitespace-nowrap tabular-nums">
               {formatRupiah(dashboardStats.qrisOmset)}
             </h2>
-            <p className="text-xs text-neutral-800 font-medium mt-1.5">
+            <p className="text-xs text-[#2B3B2F] font-medium mt-2">
               {dashboardStats.qrisCount} Transaksi Non-Tunai
             </p>
           </div>
 
           {/* Card 4: Transaksi Berhasil */}
-          <div className="bg-white p-5 print:p-3.5 print:break-inside-avoid print:shadow-none print:min-h-0 rounded-2xl border border-neutral-200 shadow-sm">
-            <p className="text-[11px] font-semibold text-neutral-700 uppercase tracking-wider whitespace-nowrap">
-              Transaksi Berhasil
-            </p>
-            <h2 className="font-sans text-2xl print:text-lg font-extrabold text-black mt-2 whitespace-nowrap tabular-nums">
+          <div className="bg-[#FEFCF8] p-5 print:p-3.5 print:break-inside-avoid print:shadow-none print:min-h-0 rounded-2xl border border-[#E6DFD2] shadow-[0_1px_2px_rgba(20,48,32,0.03)] flex flex-col justify-between">
+            <div className="flex items-start justify-between gap-2">
+              <p className="text-[11px] font-bold text-[#1D3526] uppercase tracking-[0.06em] leading-snug">
+                Transaksi Berhasil
+              </p>
+              <span className="w-8 h-8 rounded-full bg-[#FBEBD7] text-[#DF7B17] flex items-center justify-center shrink-0 print:hidden">
+                <CheckCircle2 size={15} strokeWidth={1.85} />
+              </span>
+            </div>
+            <h2 className="font-sans text-[1.75rem] print:text-lg font-extrabold text-[#DF7B17] mt-2.5 leading-none whitespace-nowrap tabular-nums">
               {dashboardStats.successCount}
             </h2>
-            <p className="text-xs text-emerald-700 font-medium mt-1.5">
+            <p className="text-xs text-[#D67617] font-semibold mt-2">
               {dashboardStats.successRate} success rate
             </p>
           </div>
-        </div>
+        </section>
 
-        {/* TABEL TRANSAKSI DENGAN LIVE FILTER STATE (TANPA CABANG & DISKON) */}
-        <div className="bg-white rounded-2xl p-5 sm:p-6 print:p-3 border border-neutral-200 shadow-sm print:shadow-none flex-1 flex flex-col gap-4 min-h-[430px] print:min-h-0">
-          {/* Filter Bar */}
-          <div className="print:hidden flex flex-wrap lg:flex-nowrap items-center gap-2.5 w-full">
+        {/* FILTER BAR TERPISAH DI ATAS KARTU TABEL */}
+        <div className="print:hidden flex flex-wrap lg:flex-nowrap items-center gap-2.5 w-full">
+          <div className="relative flex-1 min-w-[240px]">
+            <Search
+              size={15}
+              className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#8E877B]"
+            />
             <input
               type="text"
               value={searchQuery}
@@ -528,98 +577,128 @@ export default function DashboardPage() {
                 setCurrentPage(1);
               }}
               placeholder="Cari ID struk, kasir, atau nama menu..."
-              className="flex-1 min-w-[260px] border border-neutral-300 rounded-xl px-4 py-2.5 text-xs sm:text-sm font-medium text-black placeholder:text-neutral-400 focus:outline-none focus:border-emerald-600 bg-gray-50/50"
+              className="w-full border border-[#E0D8C9] rounded-xl pl-9 pr-4 py-2.5 text-xs sm:text-sm font-medium text-[#143020] placeholder:text-[#8E877B] focus:outline-none focus:border-[#DF7B17] bg-[#FEFCF8] transition"
             />
-            <div className="relative inline-flex items-center shrink-0">
-              <select
-                value={filterTerminal}
-                onChange={(e) => {
-                  setFilterTerminal(e.target.value);
-                  setCurrentPage(1);
-                }}
-                className="appearance-none w-[150px] shrink-0 truncate bg-white border border-neutral-300 rounded-2xl pl-3.5 pr-7 py-2.5 text-xs font-bold text-black cursor-pointer focus:outline-none focus:border-emerald-600"
-              >
-                <option value="Semua">Semua Kasir</option>
-                {cashierOptions.map((name) => (
-                  <option key={name} value={name}>
-                    {name}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown
-                size={14}
-                className="pointer-events-none absolute right-2.5 text-neutral-950"
-              />
-            </div>
-            <div className="relative inline-flex items-center shrink-0">
-              <select
-                value={filterPayment}
-                onChange={(e) => {
-                  setFilterPayment(e.target.value);
-                  setCurrentPage(1);
-                }}
-                className="appearance-none w-[160px] shrink-0 truncate bg-white border border-neutral-300 rounded-2xl pl-3.5 pr-7 py-2.5 text-xs font-bold text-black cursor-pointer focus:outline-none focus:border-emerald-600"
-              >
-                <option value="Semua">Semua Pembayaran</option>
-                <option value="Tunai">Tunai (Cash)</option>
-                <option value="QRIS">QRIS</option>
-              </select>
-              <ChevronDown
-                size={14}
-                className="pointer-events-none absolute right-2.5 text-neutral-950"
-              />
-            </div>
-            <div className="relative inline-flex items-center shrink-0">
-              <select
-                value={filterStatus}
-                onChange={(e) => {
-                  setFilterStatus(e.target.value);
-                  setCurrentPage(1);
-                }}
-                className="appearance-none w-[160px] shrink-0 truncate bg-white border border-neutral-300 rounded-2xl pl-3.5 pr-7 py-2.5 text-xs font-bold text-black cursor-pointer focus:outline-none focus:border-emerald-600"
-              >
-                <option value="Semua">Semua Status</option>
-                <option value="Berhasil">Berhasil</option>
-                <option value="Batal">Batal</option>
-              </select>
-              <ChevronDown
-                size={14}
-                className="pointer-events-none absolute right-2.5 text-neutral-950"
-              />
-            </div>
-            <div className="relative inline-flex items-center shrink-0">
-              <select
-                value={filterPeriod}
-                onChange={(e) => {
-                  setFilterPeriod(e.target.value);
-                  setCurrentPage(1);
-                }}
-                className="appearance-none w-[150px] shrink-0 truncate bg-white border border-neutral-300 rounded-2xl pl-3.5 pr-7 py-2.5 text-xs font-bold text-black cursor-pointer focus:outline-none focus:border-emerald-600"
-              >
-                <option value="Hari Ini">Hari Ini</option>
-                <option value="Semua">Semua Riwayat</option>
-              </select>
-              <ChevronDown
-                size={14}
-                className="pointer-events-none absolute right-2.5 text-neutral-950"
-              />
-            </div>
-            <button
-              type="button"
-              onClick={handleResetAllFilters}
-              title="Reset Filter"
-              aria-label="Reset Filter"
-              className="w-10 h-10 shrink-0 flex items-center justify-center rounded-2xl border border-neutral-300 bg-white hover:bg-gray-50 text-black transition cursor-pointer"
+          </div>
+
+          <div className="relative inline-flex items-center shrink-0">
+            <select
+              value={filterTerminal}
+              onChange={(e) => {
+                setFilterTerminal(e.target.value);
+                setCurrentPage(1);
+              }}
+              className={`appearance-none w-[142px] shrink-0 truncate bg-[#FEFCF8] border rounded-full pl-4 pr-8 py-2.5 text-xs font-semibold text-[#143020] cursor-pointer focus:outline-none focus:border-[#DF7B17] transition ${
+                filterTerminal !== 'Semua'
+                  ? 'border-[#DF9132]'
+                  : 'border-[#E0D8C9] hover:border-[#CBBFA9]'
+              }`}
             >
-              <RotateCcw size={16} />
-            </button>
+              <option value="Semua">Semua Kasir</option>
+              {cashierOptions.map((name) => (
+                <option key={name} value={name}>
+                  {name}
+                </option>
+              ))}
+            </select>
+            <ChevronDown
+              size={14}
+              className="pointer-events-none absolute right-3 text-[#4F5B51]"
+            />
+          </div>
+
+          <div className="relative inline-flex items-center shrink-0">
+            <select
+              value={filterPayment}
+              onChange={(e) => {
+                setFilterPayment(e.target.value);
+                setCurrentPage(1);
+              }}
+              className={`appearance-none w-[174px] shrink-0 truncate bg-[#FEFCF8] border rounded-full pl-4 pr-8 py-2.5 text-xs font-semibold text-[#143020] cursor-pointer focus:outline-none focus:border-[#DF7B17] transition ${
+                filterPayment !== 'Semua'
+                  ? 'border-[#DF9132]'
+                  : 'border-[#E0D8C9] hover:border-[#CBBFA9]'
+              }`}
+            >
+              <option value="Semua">Semua Pembayaran</option>
+              <option value="Tunai">Tunai (Cash)</option>
+              <option value="QRIS">QRIS</option>
+            </select>
+            <ChevronDown
+              size={14}
+              className="pointer-events-none absolute right-3 text-[#4F5B51]"
+            />
+          </div>
+
+          <div className="relative inline-flex items-center shrink-0">
+            <select
+              value={filterStatus}
+              onChange={(e) => {
+                setFilterStatus(e.target.value);
+                setCurrentPage(1);
+              }}
+              className={`appearance-none w-[142px] shrink-0 truncate bg-[#FEFCF8] border rounded-full pl-4 pr-8 py-2.5 text-xs font-semibold text-[#143020] cursor-pointer focus:outline-none focus:border-[#DF7B17] transition ${
+                filterStatus !== 'Semua'
+                  ? 'border-[#DF9132]'
+                  : 'border-[#E0D8C9] hover:border-[#CBBFA9]'
+              }`}
+            >
+              <option value="Semua">Semua Status</option>
+              <option value="Berhasil">Berhasil</option>
+              <option value="Batal">Batal</option>
+            </select>
+            <ChevronDown
+              size={14}
+              className="pointer-events-none absolute right-3 text-[#4F5B51]"
+            />
+          </div>
+
+          <div className="relative inline-flex items-center shrink-0">
+            <select
+              value={filterPeriod}
+              onChange={(e) => {
+                setFilterPeriod(e.target.value);
+                setCurrentPage(1);
+              }}
+              className={`appearance-none w-[136px] shrink-0 truncate bg-[#FEFCF8] border rounded-full pl-4 pr-8 py-2.5 text-xs font-semibold text-[#143020] cursor-pointer focus:outline-none focus:border-[#DF7B17] transition ${
+                filterPeriod !== 'Hari Ini'
+                  ? 'border-[#DF9132]'
+                  : 'border-[#E0D8C9] hover:border-[#CBBFA9]'
+              }`}
+            >
+              <option value="Hari Ini">Hari Ini</option>
+              <option value="Semua">Semua Riwayat</option>
+            </select>
+            <ChevronDown
+              size={14}
+              className="pointer-events-none absolute right-3 text-[#4F5B51]"
+            />
+          </div>
+
+          <button
+            type="button"
+            onClick={handleResetAllFilters}
+            title="Reset Filter"
+            aria-label="Reset Filter"
+            className="w-10 h-10 shrink-0 flex items-center justify-center rounded-xl border border-[#E0D8C9] bg-[#FEFCF8] hover:border-[#DF9132] hover:text-[#DF7B17] text-[#143020] transition cursor-pointer"
+          >
+            <RotateCcw size={15} />
+          </button>
+        </div>
+
+        {/* KARTU TABEL DAFTAR TRANSAKSI */}
+        <section className="bg-[#FEFCF8] rounded-2xl p-5 sm:p-6 print:p-3 border border-[#E6DFD2] shadow-[0_1px_2px_rgba(20,48,32,0.03)] print:shadow-none flex-1 flex flex-col gap-4 min-h-[390px] print:min-h-0">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="font-display text-lg font-bold text-[#143020] tracking-tight">
+              Daftar Transaksi
+            </h2>
           </div>
 
           {/* Table Container */}
           <div className="overflow-x-auto print:overflow-visible flex-1">
             <table className="w-full min-w-full print:text-[9px] text-left border-collapse text-xs">
               <thead>
-                <tr className="border-y border-neutral-300 bg-gray-50 text-neutral-700 font-semibold uppercase text-[11px] print:text-[9px] tracking-wider">
+                <tr className="border-y border-[#E6DFD2] bg-[#F5F0E6] text-[#4E5A50] font-bold uppercase text-[11px] print:text-[9px] tracking-wider">
                   <th className="py-2.5 pl-3.5 pr-2 w-[100px] whitespace-nowrap print:px-1.5 print:py-2 text-left">
                     ID STRUK
                   </th>
@@ -649,40 +728,45 @@ export default function DashboardPage() {
                   </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-neutral-200 text-black">
+              <tbody className="divide-y divide-[#EDE7DA] text-[#143020]">
                 {isLoading ? (
                   <tr>
-                    <td colSpan={9} className="h-[280px] text-center text-neutral-800 font-medium align-middle">
+                    <td colSpan={9} className="h-[240px] text-center text-[#5A635C] font-medium align-middle">
                       Memuat data transaksi...
                     </td>
                   </tr>
                 ) : paginatedTransactions.length === 0 ? (
                   <tr>
-                    <td colSpan={9} className="h-[280px] text-center text-neutral-800 font-medium align-middle">
-                      {filterPeriod === 'Hari Ini'
-                        ? 'Belum ada transaksi hari ini.'
-                        : 'Tidak ada transaksi yang cocok dengan filter.'}
+                    <td colSpan={9} className="h-[240px] text-center align-middle">
+                      <div className="flex flex-col items-center justify-center gap-2.5 text-[#5A635C]">
+                        <Calendar size={26} strokeWidth={1.6} className="text-[#B5AEA0]" />
+                        <span className="text-sm font-medium">
+                          {filterPeriod === 'Hari Ini'
+                            ? 'Belum ada transaksi hari ini.'
+                            : 'Tidak ada transaksi yang cocok dengan filter.'}
+                        </span>
+                      </div>
                     </td>
                   </tr>
                 ) : (
                   paginatedTransactions.map((tx) => (
-                    <tr key={tx.id} className="hover:bg-amber-50/30 transition-colors">
-                      <td className="py-3 pl-3.5 pr-2 text-left font-mono font-bold text-black whitespace-nowrap">
+                    <tr key={tx.id} className="hover:bg-[#FAF5E9]/70 transition-colors">
+                      <td className="py-3 pl-3.5 pr-2 text-left font-mono font-bold text-[#143020] whitespace-nowrap">
                         {tx.id}
                       </td>
                       <td className="py-3 px-2 text-left whitespace-nowrap">
-                        <div className="font-mono font-bold text-black">{tx.time} WIB</div>
-                        <div className="text-[11px] text-neutral-700 font-medium">{tx.date}</div>
+                        <div className="font-mono font-bold text-[#143020]">{tx.time} WIB</div>
+                        <div className="text-[11px] text-[#667067] font-medium">{tx.date}</div>
                       </td>
                       <td className="py-3 px-2 text-left whitespace-nowrap">
-                        <div className="font-semibold text-black">{tx.cashier}</div>
+                        <div className="font-semibold text-[#143020]">{tx.cashier}</div>
                       </td>
                       <td className="py-3 px-2.5 text-left">
-                        <div className="font-semibold text-black leading-snug break-words max-w-[260px]" title={tx.itemsSummary}>
+                        <div className="font-semibold text-[#143020] leading-snug break-words max-w-[260px]" title={tx.itemsSummary}>
                           {tx.itemsSummary}
                         </div>
                         <div className="flex items-center gap-1.5 flex-wrap mt-1">
-                          <span className="text-[11px] text-emerald-700 font-medium">
+                          <span className="text-[11px] text-[#22613A] font-medium">
                             {tx.totalItems} item total
                           </span>
                           {tx.sambalSummary && (
@@ -692,17 +776,17 @@ export default function DashboardPage() {
                           )}
                         </div>
                       </td>
-                      <td className="py-3 px-2 text-right font-medium text-neutral-950 whitespace-nowrap tabular-nums">
+                      <td className="py-3 px-2 text-right font-medium text-[#2A3A2E] whitespace-nowrap tabular-nums">
                         {formatRupiah(tx.subtotal)}
                       </td>
-                      <td className="py-3 px-2 text-right font-semibold text-black whitespace-nowrap tabular-nums">
+                      <td className="py-3 px-2 text-right font-bold text-[#143020] whitespace-nowrap tabular-nums">
                         {formatRupiah(tx.total)}
                       </td>
                       <td className="py-3 px-2 text-center whitespace-nowrap">
                         <span
-                          className={`inline-block font-semibold text-[11px] px-2.5 py-0.5 rounded-lg border ${tx.paymentMethod === 'QRIS'
-                            ? 'bg-emerald-50 text-emerald-800 border-emerald-300'
-                            : 'bg-blue-50 text-blue-800 border-blue-300'
+                          className={`inline-block font-semibold text-[11px] px-2.5 py-0.5 rounded-full border ${tx.paymentMethod === 'QRIS'
+                            ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                            : 'bg-[#FFF4E5] text-[#B86A14] border-[#F0D4B0]'
                             }`}
                         >
                           {tx.paymentMethod}
@@ -710,9 +794,9 @@ export default function DashboardPage() {
                       </td>
                       <td className="py-3 px-2 text-center whitespace-nowrap">
                         <span
-                          className={`inline-block font-semibold text-[11px] px-2.5 py-0.5 rounded-lg border ${tx.status === 'Berhasil'
-                            ? 'bg-emerald-50 text-emerald-700 border-emerald-300'
-                            : 'bg-red-50 text-red-700 border-red-300'
+                          className={`inline-block font-semibold text-[11px] px-2.5 py-0.5 rounded-full border ${tx.status === 'Berhasil'
+                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                            : 'bg-red-50 text-red-700 border-red-200'
                             }`}
                         >
                           {tx.status}
@@ -723,7 +807,7 @@ export default function DashboardPage() {
                           <button
                             type="button"
                             onClick={() => handlePrintReceipt(tx.id)}
-                            className="p-1.5 rounded-lg border border-neutral-300 bg-gray-50 hover:bg-gray-100 text-black hover:text-black cursor-pointer transition"
+                            className="p-1.5 rounded-lg border border-[#E0D8C9] bg-[#FAF6EC] hover:border-[#DF9132] hover:text-[#DF7B17] text-[#143020] cursor-pointer transition"
                             title="Cetak Struk"
                           >
                             <Printer size={13} />
@@ -731,7 +815,7 @@ export default function DashboardPage() {
                           <button
                             type="button"
                             onClick={() => setSelectedTx(tx)}
-                            className="p-1.5 rounded-lg border border-neutral-300 bg-gray-50 hover:bg-gray-100 text-black hover:text-black cursor-pointer transition"
+                            className="p-1.5 rounded-lg border border-[#E0D8C9] bg-[#FAF6EC] hover:border-[#DF9132] hover:text-[#DF7B17] text-[#143020] cursor-pointer transition"
                             title="Lihat Detail"
                           >
                             <Eye size={13} />
@@ -744,19 +828,19 @@ export default function DashboardPage() {
               </tbody>
               {displayedTransactions.length > 0 && (
                 <tfoot>
-                  <tr className="border-t-2 border-neutral-300 bg-gray-50/90 font-semibold text-black">
+                  <tr className="border-t-2 border-[#E0D8C9] bg-[#F5F0E6]/90 font-semibold text-[#143020]">
                     <td
                       colSpan={5}
-                      className="py-2.5 pl-3.5 pr-2 text-left text-xs uppercase tracking-wider text-neutral-950"
+                      className="py-2.5 pl-3.5 pr-2 text-left text-xs uppercase tracking-wider text-[#2A3A2E]"
                     >
                       Total Rekapitulasi ({displayedTransactions.length} transaksi)
                     </td>
-                    <td className="py-2.5 px-2 text-right font-bold text-[#EA8E18] whitespace-nowrap tabular-nums">
+                    <td className="py-2.5 px-2 text-right font-bold text-[#DF7B17] whitespace-nowrap tabular-nums">
                       {formatRupiah(displayedTotalNominal)}
                     </td>
                     <td
                       colSpan={2}
-                      className="py-2.5 px-2 text-center text-[11px] font-semibold text-emerald-700 whitespace-nowrap"
+                      className="py-2.5 px-2 text-center text-[11px] font-semibold text-[#22613A] whitespace-nowrap"
                     >
                       Transaksi Selesai
                     </td>
@@ -768,14 +852,14 @@ export default function DashboardPage() {
           </div>
 
           {/* Pagination Bar */}
-          <div className="print:hidden pt-3 border-t border-neutral-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-neutral-800 font-medium">
+          <div className="print:hidden pt-3 border-t border-[#EDE7DA] flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-[#5A635C] font-medium">
             <div>
               Menampilkan{' '}
-              <strong className="text-black font-semibold">
+              <strong className="text-[#143020] font-semibold">
                 {paginatedTransactions.length}
               </strong>{' '}
               dari{' '}
-              <strong className="text-black font-semibold">
+              <strong className="text-[#143020] font-semibold">
                 {displayedTransactions.length}
               </strong>{' '}
               transaksi
@@ -786,7 +870,7 @@ export default function DashboardPage() {
                 type="button"
                 disabled={activePage <= 1}
                 onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                className="px-3.5 py-1.5 border border-neutral-400 rounded-lg text-black font-medium hover:text-black hover:bg-gray-50 disabled:opacity-40 disabled:pointer-events-none transition cursor-pointer"
+                className="px-3.5 py-1.5 border border-[#DDD4C4] rounded-lg text-[#143020] font-medium hover:bg-[#F5F0E6] disabled:opacity-40 disabled:pointer-events-none transition cursor-pointer"
               >
                 Sebelumnya
               </button>
@@ -796,8 +880,8 @@ export default function DashboardPage() {
                   type="button"
                   onClick={() => setCurrentPage(page)}
                   className={`w-8 h-8 rounded-lg font-semibold transition cursor-pointer ${activePage === page
-                    ? 'bg-[#1E3A1C] text-white'
-                    : 'border border-neutral-400 text-black hover:bg-gray-50'
+                    ? 'bg-[#102B1B] text-[#F4EFE4]'
+                    : 'border border-[#DDD4C4] text-[#143020] hover:bg-[#F5F0E6]'
                     }`}
                 >
                   {page}
@@ -807,17 +891,17 @@ export default function DashboardPage() {
                 type="button"
                 disabled={activePage >= totalPages}
                 onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-                className="px-3.5 py-1.5 border border-neutral-400 rounded-lg text-black font-bold hover:bg-gray-50 disabled:opacity-40 disabled:pointer-events-none transition cursor-pointer"
+                className="px-3.5 py-1.5 border border-[#DDD4C4] rounded-lg text-[#143020] font-semibold hover:bg-[#F5F0E6] disabled:opacity-40 disabled:pointer-events-none transition cursor-pointer"
               >
                 Selanjutnya
               </button>
             </div>
           </div>
-        </div>
+        </section>
 
         {/* FOOTER SYSTEM */}
-        <footer className="print:hidden pt-3 pb-4 border-t border-neutral-200 flex items-center justify-between text-xs text-neutral-700 font-medium">
-          <span className="font-display font-bold text-[#EA8E18]">PrekDuaDara</span>
+        <footer className="print:hidden pt-2 pb-2 border-t border-[#E6DFD2] flex items-center justify-between text-xs text-[#6B726A] font-medium">
+          <span className="font-display font-bold text-[#DF7B17]">PrekDuaDara</span>
           <span>&copy; 2026 PrekDuaDara. All rights reserved.</span>
         </footer>
       </main>

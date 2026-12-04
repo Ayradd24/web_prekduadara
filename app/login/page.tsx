@@ -10,11 +10,36 @@ import {
   AlertCircle,
   Eye,
   EyeOff,
-  Sparkles,
+  Lock,
+  History,
 } from 'lucide-react';
 
 import { useAuth, type User as AuthUser } from '@/context/AuthContext';
 import { API_BASE_URL } from '@/lib/api';
+
+// Ikon Line-Art Monitor Grafik (selaras dengan gaya Lucide)
+function MonitorChartIcon({ className = 'w-6 h-6' }: { className?: string }) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <rect x="2" y="3" width="20" height="14" rx="2" />
+      <path d="M8 21h8" />
+      <path d="M12 17v4" />
+      <path d="M7 13v-2" />
+      <path d="M11 13V9" />
+      <path d="M15 13v-3" />
+      <path d="M6.5 9.5l3.5-2.5 3 1.5 4-3" />
+    </svg>
+  );
+}
 
 // Ikon Resmi Google Berwarna
 function GoogleLogo({ className = 'w-4 h-4' }: { className?: string }) {
@@ -704,522 +729,615 @@ export default function LoginPage() {
     }
   };
 
+  const inputClass =
+    'login-dark-input w-full px-4 py-3 rounded-xl border border-[#EAE4D7]/22 bg-[#211F1B]/95 focus:outline-none focus:border-[#E08A3C] focus:ring-2 focus:ring-[#E08A3C]/20 text-sm text-[#F3EFE6] placeholder:text-[#8E887E] transition';
+
+  const compactInputClass =
+    'login-dark-input w-full px-3.5 py-2.5 rounded-xl border border-[#EAE4D7]/22 bg-[#211F1B]/95 focus:outline-none focus:border-[#E08A3C] focus:ring-2 focus:ring-[#E08A3C]/20 text-sm text-[#F3EFE6] placeholder:text-[#8E887E] transition';
+
   return (
-    <main className="min-h-screen w-full bg-gradient-to-br from-[#F7B733] to-[#FC4A1A] flex items-center justify-center p-4">
-      <div className="max-w-4xl w-full flex flex-col md:flex-row items-center justify-between gap-8 md:gap-12 my-6">
-        {/* ========================================================= */}
-        {/* KARTU FORM AUTH (SISI KIRI - TEMA ASLI PREKDUADARA) */}
-        {/* ========================================================= */}
-        <div className="bg-[#FAF9F6] rounded-3xl p-7 sm:p-9 w-full max-w-md shadow-2xl flex flex-col items-center text-center mx-auto md:mx-0 border border-white/60">
-          <h1 className="font-display text-2xl font-bold text-black mb-3">PrekDuaDara</h1>
+    <main className="relative min-h-screen w-full overflow-x-hidden bg-[#12110F] text-[#F6F4EE]">
+      {/* ========================================================= */}
+      {/* BACKGROUND KULINER AYAM GEPREK + GRADASI GELAP KIRI-KANAN */}
+      {/* ========================================================= */}
+      <div className="fixed inset-0 z-0 pointer-events-none select-none">
+        <Image
+          src="/assets/images/login-bg.jpg"
+          alt=""
+          fill
+          priority
+          unoptimized
+          sizes="100vw"
+          className="object-cover object-right lg:object-center"
+        />
+        {/* Gradasi sangat halus hanya di sisi kiri agar visual kanan tampil persis seperti foto asli */}
+        <div className="absolute inset-0 bg-gradient-to-r from-[#130E0B]/75 via-[#130E0B]/15 via-34% to-transparent" />
+        {/* Vignette tipis di tepi bawah & atas untuk keterbacaan teks tanpa mengubah warna foto */}
+        <div className="absolute inset-0 bg-gradient-to-t from-[#0E0B09]/70 via-transparent via-28% to-[#0E0B09]/20" />
+        {/* Penyeimbang kontras untuk layar kecil */}
+        <div className="absolute inset-0 bg-[#12110F]/45 lg:bg-transparent" />
+      </div>
 
-          <div className="w-28 h-28 relative mb-4">
-            <Image
-              src="/logo.png"
-              alt="Logo PrekDuaDara"
-              fill
-              className="object-contain"
-              priority
-            />
-          </div>
+      {/* ========================================================= */}
+      {/* KONTEN UTAMA 2 KOLOM PENUH LAYAR (PROPORSIONAL DENGAN BG) */}
+      {/* ========================================================= */}
+      <div className="relative z-10 min-h-screen w-full flex flex-col lg:flex-row px-5 sm:px-8 lg:px-0 py-8 lg:py-0 gap-10 lg:gap-0">
+        {/* ========================================================= */}
+        {/* KARTU FORM AUTH (SISI KIRI - PROPORSIONAL, TIDAK MEPET) */}
+        {/* ========================================================= */}
+        <section className="w-full lg:w-[43%] xl:w-[44%] flex items-center justify-center lg:justify-end lg:pr-[3.5vw] xl:pr-[4.5vw] lg:pl-[6vw] lg:py-10">
+          <div className="bg-[#292622]/96 backdrop-blur-sm rounded-[20px] px-7 py-8 sm:px-8 sm:py-9 w-full max-w-[385px] shadow-[0_24px_60px_rgba(0,0,0,0.55)] flex flex-col items-center text-center border border-[#EAE4D7]/8">
+            <h1 className="font-display text-[1.65rem] font-bold text-[#F3EFE6] tracking-tight mb-4">
+              PrekDuaDara
+            </h1>
 
-          {/* Alert Notification Box */}
-          {alert && (
-            <div
-              className={`w-full p-3 mb-4 rounded-xl text-xs font-semibold flex items-start gap-2 text-left transition-all ${
-                alert.type === 'success'
-                  ? 'bg-emerald-50 text-emerald-800 border border-emerald-300'
-                  : 'bg-red-50 text-red-800 border border-red-300'
-              }`}
-            >
-              {alert.type === 'success' ? (
-                <CheckCircle2 size={16} className="text-emerald-600 shrink-0 mt-0.5" />
-              ) : (
-                <AlertCircle size={16} className="text-red-600 shrink-0 mt-0.5" />
-              )}
-              <span className="flex-1 leading-relaxed">{alert.text}</span>
+            <div className="w-[86px] h-[86px] relative mb-6 rounded-full overflow-hidden bg-[#1E1C18] ring-2 ring-[#EAE4D7]/15 shadow-md">
+              <Image
+                src="/logo.png"
+                alt="Logo PrekDuaDara"
+                fill
+                sizes="86px"
+                className="object-cover scale-[1.46]"
+                priority
+              />
             </div>
-          )}
 
-          {/* Dev Simulator Helper Badge */}
-          {devOtpHint && (mode === 'signup' && signupStep === 2 || mode === 'forgot' && forgotStep === 2) && (
-            <div className="w-full mb-3.5 p-2 bg-amber-100 border border-amber-400 rounded-xl flex items-center justify-between text-xs text-amber-950 font-bold">
-              <span className="flex items-center gap-1.5">
-                <Sparkles size={13} className="text-amber-700" />
-                Mode Uji Coba:
-              </span>
-              <button
-                type="button"
-                onClick={() => setOtpCode(devOtpHint)}
-                className="bg-amber-600 hover:bg-amber-700 text-white px-2 py-0.5 rounded text-[11px] font-mono cursor-pointer transition shadow-xs"
+            {/* Alert Notification Box */}
+            {alert && (
+              <div
+                className={`w-full p-3 mb-4 rounded-xl text-xs font-semibold flex items-start gap-2 text-left transition-all ${
+                  alert.type === 'success'
+                    ? 'bg-emerald-950/75 text-emerald-200 border border-emerald-500/35'
+                    : 'bg-red-950/75 text-red-200 border border-red-500/35'
+                }`}
               >
-                {devOtpHint} (Isi Otomatis)
-              </button>
-            </div>
-          )}
+                {alert.type === 'success' ? (
+                  <CheckCircle2 size={16} className="text-emerald-400 shrink-0 mt-0.5" />
+                ) : (
+                  <AlertCircle size={16} className="text-red-400 shrink-0 mt-0.5" />
+                )}
+                <span className="flex-1 leading-relaxed">{alert.text}</span>
+              </div>
+            )}
 
-          {/* ========================================================= */}
-          {/* MODE 1: LOGIN ADMIN (DENGAN TOMBOL CONTINUE WITH GOOGLE) */}
-          {/* ========================================================= */}
-          {mode === 'login' && (
-            <div className="w-full space-y-3.5">
-              <form onSubmit={handleLogin} className="w-full space-y-3.5">
+            {/* Dev Simulator Helper Badge */}
+            {devOtpHint &&
+              ((mode === 'signup' && signupStep === 2) ||
+                (mode === 'forgot' && forgotStep === 2)) && (
+                <div className="w-full mb-3.5 p-2.5 bg-amber-950/75 border border-amber-500/35 rounded-xl flex items-center justify-between text-xs text-amber-200 font-semibold">
+                  <span>Mode Uji Coba:</span>
+                  <button
+                    type="button"
+                    onClick={() => setOtpCode(devOtpHint)}
+                    className="bg-[#D97706] hover:bg-[#B45309] text-white px-2.5 py-0.5 rounded text-[11px] font-mono cursor-pointer transition"
+                  >
+                    {devOtpHint} (Isi Otomatis)
+                  </button>
+                </div>
+              )}
+
+            {/* ========================================================= */}
+            {/* MODE 1: LOGIN ADMIN (DENGAN TOMBOL CONTINUE WITH GOOGLE) */}
+            {/* ========================================================= */}
+            {mode === 'login' && (
+              <div className="w-full space-y-3.5">
+                <form onSubmit={handleLogin} className="w-full space-y-3.5">
+                  <div>
+                    <input
+                      type="email"
+                      placeholder="Masukkan Email Admin"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      required
+                      className={inputClass}
+                    />
+                  </div>
+
+                  <div className="relative">
+                    <input
+                      type={showPassword ? 'text' : 'password'}
+                      placeholder="Masukkan Password"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      required
+                      className={`${inputClass} pr-10`}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword(!showPassword)}
+                      aria-label={showPassword ? 'Sembunyikan sandi' : 'Lihat sandi'}
+                      className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-[#A9A296] hover:text-[#F6F7F1] transition cursor-pointer"
+                    >
+                      {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                    </button>
+                  </div>
+
+                  <div className="flex justify-end">
+                    <button
+                      type="button"
+                      onClick={() => switchMode('forgot')}
+                      className="text-xs text-[#C6C0B4] hover:text-[#F6F4EE] font-medium hover:underline underline-offset-2 transition cursor-pointer"
+                    >
+                      Lupa sandi?
+                    </button>
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={loading || googleAuthPending}
+                    className="w-full bg-[#244527] hover:bg-[#2D5531] disabled:opacity-60 text-[#F3EFE6] font-semibold py-3 rounded-xl transition duration-200 tracking-wider text-sm shadow-sm cursor-pointer flex items-center justify-center gap-2"
+                  >
+                    {loading && <RefreshCw size={15} className="animate-spin" />}
+                    {loading ? 'MEMPROSES...' : 'LOGIN'}
+                  </button>
+                </form>
+
+                {/* Garis Pemisah "ATAU" */}
+                <div className="flex items-center my-3.5 w-full">
+                  <div className="flex-grow border-t border-[#EAE4D7]/12" />
+                  <span className="px-3 text-[11px] text-[#9E988D] font-medium uppercase tracking-widest">
+                    Atau
+                  </span>
+                  <div className="flex-grow border-t border-[#EAE4D7]/12" />
+                </div>
+
+                {/* TOMBOL CONTINUE WITH GOOGLE (OAUTH KE ACCOUNTS.GOOGLE.COM) */}
+                <button
+                  type="button"
+                  onClick={handleContinueWithGoogle}
+                  disabled={loading || googleAuthPending}
+                  className="w-full bg-white hover:bg-[#F5F4F0] text-[#1D1B18] font-semibold py-3 rounded-xl transition duration-150 text-sm shadow-xs cursor-pointer flex items-center justify-center gap-3 disabled:opacity-50"
+                >
+                  {googleAuthPending ? (
+                    <RefreshCw size={16} className="animate-spin text-neutral-600 shrink-0" />
+                  ) : (
+                    <GoogleLogo className="w-4 h-4 shrink-0" />
+                  )}
+                  <span>
+                    {googleAuthPending ? 'Memproses Google...' : 'Continue with Google'}
+                  </span>
+                </button>
+
+                {/* Opsi Daftar Admin Baru */}
+                <div className="pt-2 text-center">
+                  <button
+                    type="button"
+                    onClick={() => switchMode('signup')}
+                    className="text-xs text-[#B7B1A6] hover:text-[#F3EFE6] font-normal transition cursor-pointer"
+                  >
+                    Belum punya akun?{' '}
+                    <span className="text-[#D97736] hover:text-[#EC8B49] font-semibold hover:underline underline-offset-2">
+                      Daftar Akun Baru (OTP)
+                    </span>
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* ========================================================= */}
+            {/* MODE 2: SIGN UP ADMIN (PENDAFTARAN DENGAN OTP) */}
+            {/* ========================================================= */}
+            {mode === 'signup' && signupStep === 1 && (
+              <form onSubmit={handleSignupRequest} className="w-full space-y-3 text-left">
+                <div className="flex items-center gap-2 mb-1">
+                  <button
+                    type="button"
+                    onClick={() => switchMode('login')}
+                    className="p-1 rounded-lg hover:bg-[#EAE4D7]/10 text-[#CFC9BD] hover:text-[#F6F7F1] transition cursor-pointer"
+                  >
+                    <ArrowLeft size={16} />
+                  </button>
+                  <h3 className="font-bold text-[#F6F7F1] text-sm">Daftar Admin Baru (1/2)</h3>
+                </div>
+
                 <div>
+                  <label className="block text-[11px] font-semibold text-[#CFC9BD] uppercase tracking-wide mb-1">
+                    Nama Lengkap
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="Nama Admin / Owner"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    required
+                    className={compactInputClass}
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-semibold text-[#CFC9BD] uppercase tracking-wide mb-1">
+                    Email Gmail
+                  </label>
                   <input
                     type="email"
-                    placeholder="Masukkan Email Admin"
+                    placeholder="nama@gmail.com"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     required
-                    className="w-full px-4 py-3 rounded-xl border border-neutral-300 focus:outline-none focus:ring-2 focus:ring-[#1E3F20] text-sm text-black placeholder:text-neutral-400 bg-white"
+                    className={compactInputClass}
                   />
                 </div>
 
-                <div className="relative">
+                <div>
+                  <label className="block text-[11px] font-semibold text-[#CFC9BD] uppercase tracking-wide mb-1">
+                    Kata Sandi
+                  </label>
+                  <div className="relative">
+                    <input
+                      type={showPassword ? 'text' : 'password'}
+                      placeholder="Minimal 6 karakter"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      required
+                      minLength={6}
+                      className={`${compactInputClass} pr-10`}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword(!showPassword)}
+                      className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-[#A9A296] hover:text-[#F6F7F1] cursor-pointer"
+                    >
+                      {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                    </button>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-semibold text-[#CFC9BD] uppercase tracking-wide mb-1">
+                    Konfirmasi Kata Sandi
+                  </label>
                   <input
                     type={showPassword ? 'text' : 'password'}
-                    placeholder="Masukkan Password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="Ulangi kata sandi"
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
                     required
-                    className="w-full px-4 pr-10 py-3 rounded-xl border border-neutral-300 focus:outline-none focus:ring-2 focus:ring-[#1E3F20] text-sm text-black placeholder:text-neutral-400 bg-white"
+                    className={compactInputClass}
                   />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-neutral-400 hover:text-neutral-700 cursor-pointer"
-                  >
-                    {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-                  </button>
                 </div>
 
-                <div className="flex justify-end">
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="w-full mt-2 bg-[#D96B1B] hover:bg-[#BF5B14] disabled:opacity-60 text-[#F6F7F1] font-bold py-3 rounded-xl transition duration-200 tracking-wide text-sm shadow-sm cursor-pointer flex items-center justify-center gap-2"
+                >
+                  {loading && <RefreshCw size={15} className="animate-spin" />}
+                  {loading ? 'MENGIRIM OTP...' : 'MINTA OTP PERSETUJUAN ADMIN'}
+                </button>
+
+                <div className="text-center pt-1">
                   <button
                     type="button"
-                    onClick={() => switchMode('forgot')}
-                    className="text-xs text-[#1E3F20] hover:text-[#0f2411] font-bold hover:underline transition cursor-pointer"
+                    onClick={() => switchMode('login')}
+                    className="text-xs text-[#CFC9BD] hover:text-[#F6F7F1] font-medium cursor-pointer"
                   >
-                    Lupa sandi?
+                    Sudah punya akun?{' '}
+                    <span className="text-[#86B889] font-bold underline underline-offset-2">
+                      Login di sini
+                    </span>
+                  </button>
+                </div>
+              </form>
+            )}
+
+            {/* SIGN UP STEP 2: VERIFIKASI OTP PERSETUJUAN ADMIN */}
+            {mode === 'signup' && signupStep === 2 && (
+              <form onSubmit={handleSignupVerify} className="w-full space-y-4 text-center">
+                <div>
+                  <h3 className="font-display text-lg font-bold text-[#F6F7F1]">
+                    Persetujuan Admin
+                  </h3>
+                  <p className="text-xs text-[#CFC9BD] mt-1 leading-relaxed">
+                    Calon akun: <span className="font-bold text-[#F6F7F1]">{email}</span>
+                    <br />
+                    Masukkan 6 digit kode OTP persetujuan yang dikirimkan ke{' '}
+                    <span className="font-bold text-[#F09A3E]">Admin</span>:
+                  </p>
+                </div>
+
+                {/* 6 Digit Input OTP */}
+                <OtpInputBoxes value={otpCode} onChange={setOtpCode} disabled={loading} />
+
+                <div className="flex items-center justify-between text-xs px-1">
+                  <button
+                    type="button"
+                    onClick={() => setSignupStep(1)}
+                    className="text-[#B8B1A5] hover:text-[#F6F7F1] font-semibold cursor-pointer flex items-center gap-1"
+                  >
+                    <ArrowLeft size={13} /> Ganti Email
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={countdown > 0 || loading}
+                    onClick={handleResendOtp}
+                    className="text-[#F09A3E] disabled:text-[#7E786E] font-bold hover:underline cursor-pointer disabled:cursor-not-allowed"
+                  >
+                    {countdown > 0 ? `Kirim ulang (${countdown}s)` : 'Kirim Ulang OTP'}
                   </button>
                 </div>
 
                 <button
                   type="submit"
-                  disabled={loading || googleAuthPending}
-                  className="w-full bg-[#1E3F20] hover:bg-[#152e17] disabled:opacity-60 text-white font-bold py-3 rounded-xl transition duration-200 tracking-wider text-sm shadow-md cursor-pointer flex items-center justify-center gap-2"
+                  disabled={loading || otpCode.length !== 6}
+                  className="w-full bg-[#1E3F20] hover:bg-[#27522A] border border-[#3E6E41]/40 disabled:opacity-50 text-[#F6F7F1] font-bold py-3 rounded-xl transition duration-200 tracking-wider text-sm shadow-sm cursor-pointer flex items-center justify-center gap-2"
                 >
                   {loading && <RefreshCw size={15} className="animate-spin" />}
-                  {loading ? 'MEMPROSES...' : 'LOGIN'}
+                  {loading ? 'MEMVERIFIKASI...' : 'VERIFIKASI & BUAT AKUN'}
                 </button>
               </form>
+            )}
 
-              {/* Garis Pemisah "atau" */}
-              <div className="flex items-center my-3.5 w-full">
-                <div className="flex-grow border-t border-neutral-300"></div>
-                <span className="px-3 text-[11px] text-neutral-500 font-semibold uppercase">Atau</span>
-                <div className="flex-grow border-t border-neutral-300"></div>
-              </div>
-
-              {/* TOMBOL CONTINUE WITH GOOGLE (OAUTH KE ACCOUNTS.GOOGLE.COM) */}
-              <button
-                type="button"
-                onClick={handleContinueWithGoogle}
-                disabled={loading || googleAuthPending}
-                className="w-full bg-white hover:bg-neutral-50 text-neutral-800 border border-neutral-300 hover:border-neutral-400 font-semibold py-3 rounded-xl transition duration-150 text-sm shadow-xs cursor-pointer flex items-center justify-center gap-3 disabled:opacity-50"
+            {/* ========================================================= */}
+            {/* MODE 2B: PERSETUJUAN LOGIN GOOGLE PERTAMA KALI (OTP EMAIL UTAMA) */}
+            {/* ========================================================= */}
+            {mode === 'google-approval' && pendingGoogleUser && (
+              <form
+                onSubmit={handleGoogleApprovalVerify}
+                className="w-full space-y-4 text-center"
               >
-                {googleAuthPending ? (
-                  <RefreshCw size={16} className="animate-spin text-neutral-600 shrink-0" />
-                ) : (
-                  <GoogleLogo className="w-4 h-4 shrink-0" />
-                )}
-                <span>{googleAuthPending ? 'Memproses Google...' : 'Continue with Google'}</span>
-              </button>
-
-              {/* Opsi Daftar Admin Baru */}
-              <div className="pt-2 text-center">
-                <button
-                  type="button"
-                  onClick={() => switchMode('signup')}
-                  className="text-xs text-neutral-600 hover:text-black font-semibold cursor-pointer"
-                >
-                  Belum punya akun?{' '}
-                  <span className="text-[#EA580C] font-bold underline">Daftar Akun Baru (OTP)</span>
-                </button>
-              </div>
-            </div>
-          )}
-
-          {/* ========================================================= */}
-          {/* MODE 2: SIGN UP ADMIN (PENDAFTARAN DENGAN OTP) */}
-          {/* ========================================================= */}
-          {mode === 'signup' && signupStep === 1 && (
-            <form onSubmit={handleSignupRequest} className="w-full space-y-3 text-left">
-              <div className="flex items-center gap-2 mb-1">
-                <button
-                  type="button"
-                  onClick={() => switchMode('login')}
-                  className="p-1 rounded-lg hover:bg-neutral-200 text-neutral-700 transition cursor-pointer"
-                >
-                  <ArrowLeft size={16} />
-                </button>
-                <h3 className="font-bold text-black text-sm">Daftar Admin Baru (1/2)</h3>
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-bold text-neutral-700 uppercase mb-1">Nama Lengkap</label>
-                <input
-                  type="text"
-                  placeholder="Nama Admin / Owner"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  required
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-neutral-300 focus:outline-none focus:ring-2 focus:ring-[#EA580C] text-sm text-black bg-white"
-                />
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-bold text-neutral-700 uppercase mb-1">Email Gmail</label>
-                <input
-                  type="email"
-                  placeholder="nama@gmail.com"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  required
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-neutral-300 focus:outline-none focus:ring-2 focus:ring-[#EA580C] text-sm text-black bg-white"
-                />
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-bold text-neutral-700 uppercase mb-1">Kata Sandi</label>
-                <div className="relative">
-                  <input
-                    type={showPassword ? 'text' : 'password'}
-                    placeholder="Minimal 6 karakter"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    required
-                    minLength={6}
-                    className="w-full px-3.5 pr-10 py-2.5 rounded-xl border border-neutral-300 focus:outline-none focus:ring-2 focus:ring-[#EA580C] text-sm text-black bg-white"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-neutral-400 hover:text-neutral-700 cursor-pointer"
-                  >
-                    {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-                  </button>
+                <div className="text-left bg-[#1E1B18]/90 border border-[#E59235]/30 rounded-2xl p-3.5">
+                  <p className="text-[11px] font-bold uppercase text-[#F09A3E] tracking-wide">
+                    Akun Google Baru Terdeteksi
+                  </p>
+                  <p className="text-sm font-bold text-[#F6F7F1] mt-0.5 truncate">
+                    {pendingGoogleUser.name}
+                  </p>
+                  <p className="text-xs text-[#CFC9BD] truncate font-mono">
+                    {pendingGoogleUser.email}
+                  </p>
                 </div>
-              </div>
 
-              <div>
-                <label className="block text-[11px] font-bold text-neutral-700 uppercase mb-1">Konfirmasi Kata Sandi</label>
-                <input
-                  type={showPassword ? 'text' : 'password'}
-                  placeholder="Ulangi kata sandi"
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                  required
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-neutral-300 focus:outline-none focus:ring-2 focus:ring-[#EA580C] text-sm text-black bg-white"
+                <div>
+                  <h3 className="font-display text-lg font-bold text-[#F6F7F1]">
+                    Masukkan OTP Admin
+                  </h3>
+                  <p className="text-xs text-[#CFC9BD] mt-1 leading-relaxed">
+                    Untuk login pertama kali, masukkan 6 digit kode OTP persetujuan yang dikirimkan
+                    ke <span className="font-bold text-[#F09A3E]">Admin</span>:
+                  </p>
+                </div>
+
+                <OtpInputBoxes
+                  value={otpCode}
+                  onChange={setOtpCode}
+                  disabled={googleAuthPending || loading}
                 />
-              </div>
 
-              <button
-                type="submit"
-                disabled={loading}
-                className="w-full mt-2 bg-[#EA580C] hover:bg-[#c2410c] disabled:opacity-60 text-white font-bold py-3 rounded-xl transition duration-200 tracking-wide text-sm shadow-md cursor-pointer flex items-center justify-center gap-2"
-              >
-                {loading && <RefreshCw size={15} className="animate-spin" />}
-                {loading ? 'MENGIRIM OTP...' : 'MINTA OTP PERSETUJUAN ADMIN'}
-              </button>
-
-              <div className="text-center pt-1">
-                <button
-                  type="button"
-                  onClick={() => switchMode('login')}
-                  className="text-xs text-neutral-600 hover:text-black font-semibold cursor-pointer"
-                >
-                  Sudah punya akun? <span className="text-[#1E3F20] font-bold underline">Login di sini</span>
-                </button>
-              </div>
-            </form>
-          )}
-
-          {/* SIGN UP STEP 2: VERIFIKASI OTP PERSETUJUAN ADMIN */}
-          {mode === 'signup' && signupStep === 2 && (
-            <form onSubmit={handleSignupVerify} className="w-full space-y-4 text-center">
-              <div>
-                <h3 className="font-display text-lg font-bold text-black">Persetujuan Admin</h3>
-                <p className="text-xs text-neutral-600 mt-1 leading-relaxed">
-                  Calon akun: <span className="font-bold text-black">{email}</span>
-                  <br />
-                  Masukkan 6 digit kode OTP persetujuan yang dikirimkan ke{' '}
-                  <span className="font-bold text-[#EA580C]">Admin</span>:
-                </p>
-              </div>
-
-              {/* 6 Digit Input OTP */}
-              <OtpInputBoxes value={otpCode} onChange={setOtpCode} disabled={loading} />
-
-              <div className="flex items-center justify-between text-xs px-1">
-                <button
-                  type="button"
-                  onClick={() => setSignupStep(1)}
-                  className="text-neutral-500 hover:text-black font-semibold cursor-pointer flex items-center gap-1"
-                >
-                  <ArrowLeft size={13} /> Ganti Email
-                </button>
-
-                <button
-                  type="button"
-                  disabled={countdown > 0 || loading}
-                  onClick={handleResendOtp}
-                  className="text-[#EA580C] disabled:text-neutral-400 font-bold hover:underline cursor-pointer disabled:cursor-not-allowed"
-                >
-                  {countdown > 0 ? `Kirim ulang (${countdown}s)` : 'Kirim Ulang OTP'}
-                </button>
-              </div>
-
-              <button
-                type="submit"
-                disabled={loading || otpCode.length !== 6}
-                className="w-full bg-[#1E3F20] hover:bg-[#152e17] disabled:opacity-50 text-white font-bold py-3 rounded-xl transition duration-200 tracking-wider text-sm shadow-md cursor-pointer flex items-center justify-center gap-2"
-              >
-                {loading && <RefreshCw size={15} className="animate-spin" />}
-                {loading ? 'MEMVERIFIKASI...' : 'VERIFIKASI & BUAT AKUN'}
-              </button>
-            </form>
-          )}
-
-          {/* ========================================================= */}
-          {/* MODE 2B: PERSETUJUAN LOGIN GOOGLE PERTAMA KALI (OTP EMAIL UTAMA) */}
-          {/* ========================================================= */}
-          {mode === 'google-approval' && pendingGoogleUser && (
-            <form onSubmit={handleGoogleApprovalVerify} className="w-full space-y-4 text-center">
-              <div className="text-left bg-amber-50 border border-amber-200 rounded-2xl p-3.5">
-                <p className="text-[11px] font-bold uppercase text-amber-800 tracking-wide">
-                  Akun Google Baru Terdeteksi
-                </p>
-                <p className="text-sm font-bold text-black mt-0.5 truncate">
-                  {pendingGoogleUser.name}
-                </p>
-                <p className="text-xs text-neutral-700 truncate font-mono">
-                  {pendingGoogleUser.email}
-                </p>
-              </div>
-
-              <div>
-                <h3 className="font-display text-lg font-bold text-black">Masukkan OTP Admin</h3>
-                <p className="text-xs text-neutral-600 mt-1 leading-relaxed">
-                  Untuk login pertama kali, masukkan 6 digit kode OTP persetujuan yang dikirimkan ke{' '}
-                  <span className="font-bold text-[#EA580C]">Admin</span>:
-                </p>
-              </div>
-
-              <OtpInputBoxes
-                value={otpCode}
-                onChange={setOtpCode}
-                disabled={googleAuthPending || loading}
-              />
-
-              <div className="flex items-center justify-between text-xs px-1">
-                <button
-                  type="button"
-                  onClick={() => switchMode('login')}
-                  className="text-neutral-500 hover:text-black font-semibold cursor-pointer flex items-center gap-1"
-                >
-                  <ArrowLeft size={13} /> Kembali ke Login
-                </button>
-
-                <button
-                  type="button"
-                  disabled={countdown > 0 || loading || googleAuthPending}
-                  onClick={handleResendOtp}
-                  className="text-[#EA580C] disabled:text-neutral-400 font-bold hover:underline cursor-pointer disabled:cursor-not-allowed"
-                >
-                  {countdown > 0 ? `Kirim ulang (${countdown}s)` : 'Kirim Ulang OTP'}
-                </button>
-              </div>
-
-              <button
-                type="submit"
-                disabled={googleAuthPending || loading || otpCode.length !== 6}
-                className="w-full bg-[#1E3F20] hover:bg-[#152e17] disabled:opacity-50 text-white font-bold py-3 rounded-xl transition duration-200 tracking-wider text-sm shadow-md cursor-pointer flex items-center justify-center gap-2"
-              >
-                {googleAuthPending && <RefreshCw size={15} className="animate-spin" />}
-                {googleAuthPending ? 'MEMVERIFIKASI...' : 'VERIFIKASI & MASUK'}
-              </button>
-            </form>
-          )}
-
-          {/* ========================================================= */}
-          {/* MODE 3: LUPA SANDI DENGAN VERIFIKASI OTP */}
-          {/* ========================================================= */}
-          {mode === 'forgot' && forgotStep === 1 && (
-            <form onSubmit={handleForgotPasswordRequest} className="w-full space-y-3.5 text-left">
-              <div className="flex items-center gap-2 mb-1">
-                <button
-                  type="button"
-                  onClick={() => switchMode('login')}
-                  className="p-1 rounded-lg hover:bg-neutral-200 text-neutral-700 transition cursor-pointer"
-                >
-                  <ArrowLeft size={16} />
-                </button>
-                <h3 className="font-bold text-black text-sm">Lupa Kata Sandi (1/2)</h3>
-              </div>
-
-              <p className="text-xs text-neutral-600 mb-1 leading-relaxed">
-                Masukkan email Gmail Admin Anda untuk menerima 6 digit kode OTP pemulihan sandi.
-              </p>
-
-              <div>
-                <label className="block text-[11px] font-bold text-neutral-700 uppercase mb-1">Email Gmail Admin</label>
-                <input
-                  type="email"
-                  placeholder="nama@gmail.com"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  required
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-neutral-300 focus:outline-none focus:ring-2 focus:ring-[#EA580C] text-sm text-black bg-white"
-                />
-              </div>
-
-              <button
-                type="submit"
-                disabled={loading}
-                className="w-full mt-2 bg-[#EA580C] hover:bg-[#c2410c] disabled:opacity-60 text-white font-bold py-3 rounded-xl transition duration-200 tracking-wide text-sm shadow-md cursor-pointer flex items-center justify-center gap-2"
-              >
-                {loading && <RefreshCw size={15} className="animate-spin" />}
-                {loading ? 'MENGIRIM OTP...' : 'KIRIM KODE OTP KE GMAIL'}
-              </button>
-
-              <div className="text-center pt-1">
-                <button
-                  type="button"
-                  onClick={() => switchMode('login')}
-                  className="text-xs text-neutral-600 hover:text-black font-semibold cursor-pointer"
-                >
-                  Ingat kata sandi? <span className="text-[#1E3F20] font-bold underline">Login di sini</span>
-                </button>
-              </div>
-            </form>
-          )}
-
-          {mode === 'forgot' && forgotStep === 2 && (
-            <form onSubmit={handleResetPassword} className="w-full space-y-3 text-left">
-              <div className="flex items-center gap-2 mb-1">
-                <button
-                  type="button"
-                  onClick={() => setForgotStep(1)}
-                  className="p-1 rounded-lg hover:bg-neutral-200 text-neutral-700 transition cursor-pointer"
-                >
-                  <ArrowLeft size={16} />
-                </button>
-                <h3 className="font-bold text-black text-sm">Atur Ulang Sandi (2/2)</h3>
-              </div>
-
-              <div className="text-center">
-                <p className="text-xs text-neutral-600">
-                  Kode OTP dikirim ke: <span className="font-bold text-black">{email}</span>
-                </p>
-                <OtpInputBoxes value={otpCode} onChange={setOtpCode} disabled={loading} />
-                <div className="flex justify-end">
+                <div className="flex items-center justify-between text-xs px-1">
                   <button
                     type="button"
-                    disabled={countdown > 0 || loading}
+                    onClick={() => switchMode('login')}
+                    className="text-[#B8B1A5] hover:text-[#F6F7F1] font-semibold cursor-pointer flex items-center gap-1"
+                  >
+                    <ArrowLeft size={13} /> Kembali ke Login
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={countdown > 0 || loading || googleAuthPending}
                     onClick={handleResendOtp}
-                    className="text-[11px] text-[#EA580C] disabled:text-neutral-400 font-bold hover:underline cursor-pointer disabled:cursor-not-allowed"
+                    className="text-[#F09A3E] disabled:text-[#7E786E] font-bold hover:underline cursor-pointer disabled:cursor-not-allowed"
                   >
                     {countdown > 0 ? `Kirim ulang (${countdown}s)` : 'Kirim Ulang OTP'}
                   </button>
                 </div>
-              </div>
 
-              <div>
-                <label className="block text-[11px] font-bold text-neutral-700 uppercase mb-1">Kata Sandi Baru</label>
-                <div className="relative">
-                  <input
-                    type={showNewPassword ? 'text' : 'password'}
-                    placeholder="Minimal 6 karakter"
-                    value={newPassword}
-                    onChange={(e) => setNewPassword(e.target.value)}
-                    required
-                    minLength={6}
-                    className="w-full px-3.5 pr-10 py-2.5 rounded-xl border border-neutral-300 focus:outline-none focus:ring-2 focus:ring-[#1E3F20] text-sm text-black bg-white"
-                  />
+                <button
+                  type="submit"
+                  disabled={googleAuthPending || loading || otpCode.length !== 6}
+                  className="w-full bg-[#1E3F20] hover:bg-[#27522A] border border-[#3E6E41]/40 disabled:opacity-50 text-[#F6F7F1] font-bold py-3 rounded-xl transition duration-200 tracking-wider text-sm shadow-sm cursor-pointer flex items-center justify-center gap-2"
+                >
+                  {googleAuthPending && <RefreshCw size={15} className="animate-spin" />}
+                  {googleAuthPending ? 'MEMVERIFIKASI...' : 'VERIFIKASI & MASUK'}
+                </button>
+              </form>
+            )}
+
+            {/* ========================================================= */}
+            {/* MODE 3: LUPA SANDI DENGAN VERIFIKASI OTP */}
+            {/* ========================================================= */}
+            {mode === 'forgot' && forgotStep === 1 && (
+              <form
+                onSubmit={handleForgotPasswordRequest}
+                className="w-full space-y-3.5 text-left"
+              >
+                <div className="flex items-center gap-2 mb-1">
                   <button
                     type="button"
-                    onClick={() => setShowNewPassword(!showNewPassword)}
-                    className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-neutral-400 hover:text-neutral-700 cursor-pointer"
+                    onClick={() => switchMode('login')}
+                    className="p-1 rounded-lg hover:bg-[#EAE4D7]/10 text-[#CFC9BD] hover:text-[#F6F7F1] transition cursor-pointer"
                   >
-                    {showNewPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                    <ArrowLeft size={16} />
+                  </button>
+                  <h3 className="font-bold text-[#F6F7F1] text-sm">Lupa Kata Sandi (1/2)</h3>
+                </div>
+
+                <p className="text-xs text-[#CFC9BD] mb-1 leading-relaxed">
+                  Masukkan email Gmail Admin Anda untuk menerima 6 digit kode OTP pemulihan sandi.
+                </p>
+
+                <div>
+                  <label className="block text-[11px] font-semibold text-[#CFC9BD] uppercase tracking-wide mb-1">
+                    Email Gmail Admin
+                  </label>
+                  <input
+                    type="email"
+                    placeholder="nama@gmail.com"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    required
+                    className={compactInputClass}
+                  />
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="w-full mt-2 bg-[#D96B1B] hover:bg-[#BF5B14] disabled:opacity-60 text-[#F6F7F1] font-bold py-3 rounded-xl transition duration-200 tracking-wide text-sm shadow-sm cursor-pointer flex items-center justify-center gap-2"
+                >
+                  {loading && <RefreshCw size={15} className="animate-spin" />}
+                  {loading ? 'MENGIRIM OTP...' : 'KIRIM KODE OTP KE GMAIL'}
+                </button>
+
+                <div className="text-center pt-1">
+                  <button
+                    type="button"
+                    onClick={() => switchMode('login')}
+                    className="text-xs text-[#CFC9BD] hover:text-[#F6F7F1] font-medium cursor-pointer"
+                  >
+                    Ingat kata sandi?{' '}
+                    <span className="text-[#86B889] font-bold underline underline-offset-2">
+                      Login di sini
+                    </span>
                   </button>
                 </div>
-              </div>
+              </form>
+            )}
 
-              <div>
-                <label className="block text-[11px] font-bold text-neutral-700 uppercase mb-1">Konfirmasi Sandi Baru</label>
-                <input
-                  type={showNewPassword ? 'text' : 'password'}
-                  placeholder="Ulangi kata sandi baru"
-                  value={confirmNewPassword}
-                  onChange={(e) => setConfirmNewPassword(e.target.value)}
-                  required
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-neutral-300 focus:outline-none focus:ring-2 focus:ring-[#1E3F20] text-sm text-black bg-white"
-                />
-              </div>
+            {mode === 'forgot' && forgotStep === 2 && (
+              <form onSubmit={handleResetPassword} className="w-full space-y-3 text-left">
+                <div className="flex items-center gap-2 mb-1">
+                  <button
+                    type="button"
+                    onClick={() => setForgotStep(1)}
+                    className="p-1 rounded-lg hover:bg-[#EAE4D7]/10 text-[#CFC9BD] hover:text-[#F6F7F1] transition cursor-pointer"
+                  >
+                    <ArrowLeft size={16} />
+                  </button>
+                  <h3 className="font-bold text-[#F6F7F1] text-sm">Atur Ulang Sandi (2/2)</h3>
+                </div>
 
-              <button
-                type="submit"
-                disabled={loading || otpCode.length !== 6}
-                className="w-full mt-2 bg-[#1E3F20] hover:bg-[#152e17] disabled:opacity-50 text-white font-bold py-3 rounded-xl transition duration-200 tracking-wide text-sm shadow-md cursor-pointer flex items-center justify-center gap-2"
-              >
-                {loading && <RefreshCw size={15} className="animate-spin" />}
-                {loading ? 'MENYIMPAN...' : 'SIMPAN KATA SANDI BARU'}
-              </button>
-            </form>
-          )}
-        </div>
+                <div className="text-center">
+                  <p className="text-xs text-[#CFC9BD]">
+                    Kode OTP dikirim ke: <span className="font-bold text-[#F6F7F1]">{email}</span>
+                  </p>
+                  <OtpInputBoxes value={otpCode} onChange={setOtpCode} disabled={loading} />
+                  <div className="flex justify-end">
+                    <button
+                      type="button"
+                      disabled={countdown > 0 || loading}
+                      onClick={handleResendOtp}
+                      className="text-[11px] text-[#F09A3E] disabled:text-[#7E786E] font-bold hover:underline cursor-pointer disabled:cursor-not-allowed"
+                    >
+                      {countdown > 0 ? `Kirim ulang (${countdown}s)` : 'Kirim Ulang OTP'}
+                    </button>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-semibold text-[#CFC9BD] uppercase tracking-wide mb-1">
+                    Kata Sandi Baru
+                  </label>
+                  <div className="relative">
+                    <input
+                      type={showNewPassword ? 'text' : 'password'}
+                      placeholder="Minimal 6 karakter"
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                      required
+                      minLength={6}
+                      className={`${compactInputClass} pr-10`}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowNewPassword(!showNewPassword)}
+                      className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-[#A9A296] hover:text-[#F6F7F1] cursor-pointer"
+                    >
+                      {showNewPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                    </button>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-semibold text-[#CFC9BD] uppercase tracking-wide mb-1">
+                    Konfirmasi Sandi Baru
+                  </label>
+                  <input
+                    type={showNewPassword ? 'text' : 'password'}
+                    placeholder="Ulangi kata sandi baru"
+                    value={confirmNewPassword}
+                    onChange={(e) => setConfirmNewPassword(e.target.value)}
+                    required
+                    className={compactInputClass}
+                  />
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={loading || otpCode.length !== 6}
+                  className="w-full mt-2 bg-[#1E3F20] hover:bg-[#27522A] border border-[#3E6E41]/40 disabled:opacity-50 text-[#F6F7F1] font-bold py-3 rounded-xl transition duration-200 tracking-wide text-sm shadow-sm cursor-pointer flex items-center justify-center gap-2"
+                >
+                  {loading && <RefreshCw size={15} className="animate-spin" />}
+                  {loading ? 'MENYIMPAN...' : 'SIMPAN KATA SANDI BARU'}
+                </button>
+              </form>
+            )}
+          </div>
+        </section>
 
         {/* ========================================================= */}
-        {/* INFORMASI PANEL ADMIN (SISI KANAN - ASLI PREKDUADARA) */}
+        {/* AREA KANAN: BADGE + HEADLINE ATAS, RUANG VISUAL, 3 FITUR BAWAH */}
         {/* ========================================================= */}
-        <div className="text-white max-w-md space-y-4 text-center md:text-left mx-auto md:mx-0">
-          <span className="inline-block bg-[#1E3F20] text-white text-xs px-3.5 py-1.5 rounded-full font-bold tracking-wide uppercase shadow-sm">
-            PANEL ADMIN & OWNER
-          </span>
+        <section className="w-full lg:w-[57%] xl:w-[56%] flex flex-col justify-between gap-10 lg:gap-0 lg:min-h-screen lg:pl-[2.5vw] xl:pl-[3vw] lg:pr-[4vw] xl:pr-[5vw] lg:pt-[12vh] lg:pb-[13.5vh]">
+          {/* Blok Kanan Atas: Badge + Headline + Deskripsi Lebih Rapat & Seimbang */}
+          <div className="max-w-[540px] mx-auto lg:mx-0 text-center lg:text-left">
+            <span className="inline-flex items-center px-4 py-1.5 rounded-full bg-[#1E4222]/95 border border-[#4E7A52]/30 text-[#EDF2EC] text-[11px] font-semibold tracking-[0.06em] uppercase shadow-xs">
+              PANEL ADMIN &amp; OWNER
+            </span>
 
-          <h2 className="font-display text-3xl sm:text-4xl font-black leading-tight text-black">
-            Pantau penjualan toko dalam satu layar.
-          </h2>
+            <h2 className="mt-4 lg:mt-5 font-display text-3xl sm:text-4xl lg:text-[2.6rem] xl:text-[3.05rem] font-bold leading-[1.12] text-[#F7F5EF] tracking-tight drop-shadow-[0_2px_14px_rgba(0,0,0,0.65)]">
+              Pantau penjualan
+              <br className="hidden sm:inline" /> toko dalam satu layar.
+            </h2>
 
-          <p className="text-sm text-black font-semibold leading-relaxed">
-            Tinggalkan buku tulis. Semua catatan pesanan dari kasir langsung terkumpul rapi dan siap dibaca.
-          </p>
+            <p className="mt-3.5 text-sm sm:text-[15px] text-[#E6E2DA] font-normal leading-relaxed max-w-[460px] mx-auto lg:mx-0 drop-shadow-[0_1px_10px_rgba(0,0,0,0.8)]">
+              Tinggalkan buku tulis. Semua catatan pesanan dari kasir langsung terkumpul rapi dan
+              siap dibaca.
+            </p>
+          </div>
 
-          <ul className="space-y-3 pt-4 text-xs font-bold text-black">
-            <li className="flex items-center gap-3 bg-white/40 backdrop-blur-sm p-3 rounded-2xl shadow-2xs border border-white/50">
-              <span className="bg-amber-100 p-2 rounded-xl text-lg shadow-2xs">🔐</span>
-              <div>
-                <p className="font-black text-black">Login Cepat dengan Google & OTP</p>
-                <p className="font-medium text-neutral-800 text-[11px]">Dukungan 1-klik akun Google dan verifikasi OTP Gmail</p>
-              </div>
-            </li>
-            <li className="flex items-center gap-3 bg-white/40 backdrop-blur-sm p-3 rounded-2xl shadow-2xs border border-white/50">
-              <span className="bg-amber-100 p-2 rounded-xl text-lg shadow-2xs">📊</span>
-              <div>
-                <p className="font-black text-black">Dashboard Penjualan Real-time</p>
-                <p className="font-medium text-neutral-800 text-[11px]">Omset harian, log transaksi kasir, dan laporan akurat</p>
-              </div>
-            </li>
-            <li className="flex items-center gap-3 bg-white/40 backdrop-blur-sm p-3 rounded-2xl shadow-2xs border border-white/50">
-              <span className="bg-amber-100 p-2 rounded-xl text-lg shadow-2xs">🕒</span>
-              <div>
-                <p className="font-black text-black">Data Historis untuk Evaluasi</p>
-                <p className="font-medium text-neutral-800 text-[11px]">Analisis grafik tren penjualan & prediksi stok bahan</p>
-              </div>
-            </li>
-          </ul>
-        </div>
+          {/* Blok Kanan Bawah: 3 Kolom Fitur Minimalis Rapat & Sejajar Blok Teks Atas */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-5 sm:gap-3 w-full max-w-[520px] mx-auto lg:mx-0 pt-2">
+            <div className="flex flex-col items-center text-center">
+              <Lock
+                size={28}
+                strokeWidth={1.65}
+                className="text-[#EA7B2A] mb-2.5 drop-shadow-[0_2px_8px_rgba(0,0,0,0.9)]"
+              />
+              <p className="text-[13px] xl:text-sm font-bold text-[#F7F5EF] leading-snug drop-shadow-[0_1px_8px_rgba(0,0,0,0.95)] whitespace-nowrap">
+                Login Cepat
+              </p>
+              <p className="text-[11px] xl:text-xs text-[#DDD8CE] font-normal leading-snug mt-0.5 drop-shadow-[0_1px_8px_rgba(0,0,0,0.95)] whitespace-nowrap">
+                Aman via Google &amp; OTP
+              </p>
+            </div>
+
+            <div className="flex flex-col items-center text-center">
+              <MonitorChartIcon className="w-7 h-7 text-[#EA7B2A] mb-2.5 drop-shadow-[0_2px_8px_rgba(0,0,0,0.9)]" />
+              <p className="text-[13px] xl:text-sm font-bold text-[#F7F5EF] leading-snug drop-shadow-[0_1px_8px_rgba(0,0,0,0.95)] whitespace-nowrap">
+                Dashboard Real-time
+              </p>
+              <p className="text-[11px] xl:text-xs text-[#DDD8CE] font-normal leading-snug mt-0.5 drop-shadow-[0_1px_8px_rgba(0,0,0,0.95)] whitespace-nowrap">
+                Omset &amp; transaksi kasir
+              </p>
+            </div>
+
+            <div className="flex flex-col items-center text-center">
+              <History
+                size={28}
+                strokeWidth={1.65}
+                className="text-[#EA7B2A] mb-2.5 drop-shadow-[0_2px_8px_rgba(0,0,0,0.9)]"
+              />
+              <p className="text-[13px] xl:text-sm font-bold text-[#F7F5EF] leading-snug drop-shadow-[0_1px_8px_rgba(0,0,0,0.95)] whitespace-nowrap">
+                Data Historis
+              </p>
+              <p className="text-[11px] xl:text-xs text-[#DDD8CE] font-normal leading-snug mt-0.5 drop-shadow-[0_1px_8px_rgba(0,0,0,0.95)] whitespace-nowrap">
+                Analisis tren &amp; prediksi
+              </p>
+            </div>
+          </div>
+        </section>
       </div>
     </main>
   );
@@ -1288,7 +1406,7 @@ function OtpInputBoxes({
           onChange={(e) => handleChange(i, e.target.value)}
           onKeyDown={(e) => handleKeyDown(i, e)}
           disabled={disabled}
-          className="w-10 h-12 sm:w-11 sm:h-13 text-center text-xl font-bold rounded-xl border-2 border-neutral-300 focus:border-[#EA580C] focus:ring-2 focus:ring-amber-200 focus:outline-none transition bg-white text-black shadow-xs disabled:opacity-50"
+          className="w-10 h-12 sm:w-11 sm:h-13 text-center text-xl font-bold rounded-xl border border-[#EAE4D7]/22 focus:border-[#E59235] focus:ring-2 focus:ring-[#E59235]/30 focus:outline-none transition bg-[#1E1B18]/90 text-[#F6F7F1] shadow-xs disabled:opacity-50"
         />
       ))}
     </div>

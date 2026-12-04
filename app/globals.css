@@ -45,3 +45,14 @@ html {
     letter-spacing: -0.015em;
   }
 }
+
+.login-dark-input:-webkit-autofill,
+.login-dark-input:-webkit-autofill:hover,
+.login-dark-input:-webkit-autofill:focus,
+.login-dark-input:-webkit-autofill:active {
+  -webkit-box-shadow: 0 0 0 1000px #211f1b inset;
+  box-shadow: 0 0 0 1000px #211f1b inset;
+  -webkit-text-fill-color: #f3efe6;
+  caret-color: #f3efe6;
+  transition: background-color 9999s ease-in-out 0s;
+}

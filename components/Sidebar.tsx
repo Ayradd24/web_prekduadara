@@ -2,8 +2,9 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import { usePathname } from 'next/navigation';
-import { Menu, X } from 'lucide-react';
+import { Menu, X, LogOut } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 
 interface MenuItem {
@@ -165,8 +166,26 @@ export default function Sidebar() {
     return () => document.removeEventListener('keydown', handleKeyDown);
   }, [isMobileOpen]);
 
+  const renderBrandHeader = () => (
+    <div className="flex items-center gap-3 px-2 pt-1 pb-5">
+      <div className="w-10 h-10 rounded-full overflow-hidden bg-[#FAF6EC] ring-1 ring-[#E2C992]/35 shrink-0 shadow-xs relative">
+        <Image
+          src="/logo.png"
+          alt="Logo PrekDuaDara"
+          fill
+          sizes="40px"
+          className="object-cover scale-[1.28]"
+          priority
+        />
+      </div>
+      <span className="font-display font-bold text-lg text-[#D99B4E] tracking-tight truncate">
+        PrekDuaDara
+      </span>
+    </div>
+  );
+
   const renderNavLinks = (onNavigate?: () => void) => (
-    <nav className="flex flex-col gap-2.5 mt-1">
+    <nav className="flex flex-col gap-1.5">
       {menuItems.map((item) => {
         const isActive = pathname === item.href;
 
@@ -175,24 +194,27 @@ export default function Sidebar() {
             key={item.name}
             href={item.href}
             onClick={onNavigate}
-            className={`h-11 px-3 rounded-xl text-left text-sm font-semibold flex items-center gap-2 transition-colors duration-150 cursor-pointer border ${
+            className={`h-11 px-3.5 rounded-xl text-left text-[13.5px] flex items-center gap-3 transition-all duration-150 cursor-pointer border ${
               isActive
-                ? /* Kolom Kanan: Saat Dipencet / Terpilih (Active/Pressed - Olive Gold Kalem) */
-                  'bg-gradient-to-b from-[#BAA66D] via-[#A18F57] to-[#887844] text-[#17371C] shadow-inner border-[#7D6B38]/50'
-                : /* Kolom Kiri: Saat Idle / Default (Oranye Emas Cerah) */
-                  /* Kolom Tengah: Saat Diarahkan (Hover - Champagne Emas Berkilau) */
-                  'bg-gradient-to-r from-[#FF9E00] to-[#FB8C00] text-[#143419] shadow-md border-transparent hover:bg-gradient-to-b hover:from-[#FFE38F] hover:via-[#F9C354] hover:to-[#EAA824] hover:text-[#123017] hover:shadow-lg active:bg-gradient-to-b active:from-[#BAA66D] active:via-[#A18F57] active:to-[#887844]'
+                ? 'bg-gradient-to-b from-[#DFC186] via-[#C6A463] to-[#A68447] text-[#112A1A] font-semibold shadow-sm border-[#EAD4A5]/45'
+                : 'bg-transparent text-[#B8C4B8] hover:text-[#F6F2E8] hover:bg-white/[0.06] font-medium border-transparent'
             }`}
           >
-            <span className="shrink-0">{item.icon}</span>
+            <span
+              className={`shrink-0 ${
+                isActive ? 'text-[#112A1A]' : 'text-[#A88E56]'
+              }`}
+            >
+              {item.icon}
+            </span>
             <span className="truncate flex-1">{item.name}</span>
             {item.badge && (
               <span
                 title="Prediksi Stok AI"
-                className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold tracking-wider whitespace-nowrap shrink-0 border ${
+                className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold tracking-wider whitespace-nowrap shrink-0 ${
                   isActive
-                    ? 'bg-[#17371C]/90 text-[#FFE38F] border-[#17371C]'
-                    : 'bg-[#2D452B] text-[#FFE38F] border-[#1E3A1C]/50'
+                    ? 'bg-[#112A1A] text-[#F1D59C]'
+                    : 'bg-[#DF7B17] text-[#112A1A]'
                 }`}
               >
                 {item.badge}
@@ -205,26 +227,28 @@ export default function Sidebar() {
   );
 
   const renderUserFooter = () => (
-    <div className="mt-auto pt-3 border-t border-[#466642] flex flex-col gap-2">
-      <div className="flex items-center gap-2.5 px-2">
-        <div className="w-8 h-8 rounded-full bg-[#E57E25] text-white flex items-center justify-center font-bold text-xs shadow-sm shrink-0">
+    <div className="mt-auto pt-4 border-t border-white/10 flex items-center justify-between gap-2 px-1">
+      <div className="flex items-center gap-2.5 min-w-0">
+        <div className="w-9 h-9 rounded-full bg-[#DF8626] text-white flex items-center justify-center font-bold text-xs shadow-xs shrink-0">
           {user?.name ? user.name.charAt(0).toUpperCase() : 'A'}
         </div>
-        <div className="overflow-hidden">
-          <p className="text-xs font-bold text-white truncate">
-            {user?.name || 'Admin PrekDuaDara'}
+        <div className="overflow-hidden min-w-0">
+          <p className="text-xs font-semibold text-[#F4EFE4] truncate leading-tight">
+            {user?.name || 'Admin'}
           </p>
-          <p className="text-[10px] text-emerald-200 truncate">
-            {user?.role || 'Owner'} • {user?.email || 'admin@gmail.com'}
+          <p className="text-[11px] text-[#98AA9B] truncate leading-tight mt-0.5">
+            {user?.role || 'Owner'}
           </p>
         </div>
       </div>
       <button
         type="button"
         onClick={logout}
-        className="w-full mt-1 py-2 px-3 bg-[#1E3A1C] hover:bg-red-700 text-red-200 hover:text-white rounded-xl text-xs font-semibold transition-colors duration-150 flex items-center justify-center shadow-sm cursor-pointer"
+        title="Logout Sistem"
+        className="px-2 py-1.5 rounded-lg text-[#C69749] hover:text-[#F4C472] hover:bg-white/[0.06] text-xs font-medium transition-colors duration-150 inline-flex items-center gap-1.5 shrink-0 cursor-pointer"
       >
-        <span>Logout Sistem</span>
+        <LogOut size={14} strokeWidth={1.9} />
+        <span>Logout</span>
       </button>
     </div>
   );
@@ -236,9 +260,9 @@ export default function Sidebar() {
         type="button"
         onClick={() => setMobileOpenPathname(pathname)}
         aria-label="Buka menu navigasi"
-        className="md:hidden print:hidden fixed bottom-5 left-5 z-40 h-11 px-4 rounded-full bg-[#2D4F2A] hover:bg-[#1E3A1C] text-white border border-[#F3A712]/60 shadow-xl flex items-center gap-2 text-xs font-semibold cursor-pointer transition-colors"
+        className="md:hidden print:hidden fixed bottom-5 left-5 z-40 h-11 px-4 rounded-full bg-[#102B1B] hover:bg-[#173B26] text-[#F4EFE4] border border-[#D99B4E]/50 shadow-xl flex items-center gap-2 text-xs font-semibold cursor-pointer transition-colors"
       >
-        <Menu size={18} className="text-[#F3A712] shrink-0" />
+        <Menu size={18} className="text-[#D99B4E] shrink-0" />
         <span>Menu</span>
       </button>
 
@@ -252,20 +276,18 @@ export default function Sidebar() {
           aria-label="Navigasi Utama"
         >
           <aside
-            className="w-72 max-w-[85vw] h-full bg-[#2D4F2A] p-4 flex flex-col gap-3 text-white shadow-2xl overflow-y-auto select-none"
+            className="w-68 max-w-[85vw] h-full bg-[#102B1B] px-4 py-5 flex flex-col gap-2 text-white shadow-2xl overflow-y-auto select-none border-r border-white/10"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center gap-2">
-              <div className="flex-1 bg-[#5C7D55] text-white h-11 px-4 rounded-xl flex items-center justify-center font-display font-bold text-xs uppercase tracking-wider shadow-sm">
-                Navigasi Utama
-              </div>
+            <div className="flex items-center justify-between gap-2">
+              <div className="min-w-0 flex-1">{renderBrandHeader()}</div>
               <button
                 type="button"
                 onClick={() => setMobileOpenPathname(null)}
                 aria-label="Tutup menu navigasi"
-                className="w-11 h-11 rounded-xl bg-[#1E3A1C] hover:bg-[#17371C] text-white flex items-center justify-center shrink-0 cursor-pointer transition-colors"
+                className="w-9 h-9 mb-4 rounded-xl bg-white/10 hover:bg-white/15 text-[#F4EFE4] flex items-center justify-center shrink-0 cursor-pointer transition-colors"
               >
-                <X size={18} />
+                <X size={17} />
               </button>
             </div>
 
@@ -277,21 +299,14 @@ export default function Sidebar() {
 
       {/* Spacer statis agar konten utama di sebelah kanan tetap memiliki ruang yang presisi */}
       <div
-        className="w-64 lg:w-72 shrink-0 hidden md:block print:hidden"
+        className="w-64 shrink-0 hidden md:block print:hidden"
         aria-hidden="true"
       />
 
-      {/* Sidebar Fixed: Paten di posisi kiri layar, tidak goyah saat di-scroll maupun pindah halaman */}
-      <aside className="fixed top-4 bottom-4 left-4 sm:top-6 sm:bottom-6 sm:left-6 z-40 w-64 lg:w-72 bg-[#2D4F2A] rounded-2xl p-4 flex flex-col gap-3 text-white shrink-0 hidden md:flex print:hidden select-none shadow-lg overflow-y-auto">
-        {/* Header Navigasi */}
-        <div className="bg-[#5C7D55] text-white h-11 px-4 rounded-xl flex items-center justify-center font-display font-bold text-xs uppercase tracking-wider shadow-sm">
-          Navigasi Utama
-        </div>
-
-        {/* Menu Navigasi dengan 3 State Sesuai Figma */}
+      {/* Sidebar Fixed Full-Height: Paten di sisi kiri layar */}
+      <aside className="fixed top-0 bottom-0 left-0 z-40 w-64 bg-[#102B1B] px-4 py-6 flex flex-col text-white shrink-0 hidden md:flex print:hidden select-none border-r border-[#1F422D] overflow-y-auto">
+        {renderBrandHeader()}
         {renderNavLinks()}
-
-        {/* User Info & Logout Button dari AuthContext (Global State) */}
         {renderUserFooter()}
       </aside>
     </>
