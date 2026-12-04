@@ -1686,13 +1686,39 @@ export default function StokPage() {
       {/* KONTEN UTAMA */}
       <main className="flex-1 min-w-0 flex flex-col gap-5 px-5 sm:px-8 lg:px-10 py-6 sm:py-7 print:p-0">
         {/* TOP EDITORIAL HEADER BAR (SERAGAM DENGAN RINGKASAN) */}
-        <header className="flex flex-wrap items-center justify-between gap-4">
-          <h1 className="font-display text-2xl sm:text-[1.85rem] xl:text-[2.1rem] font-bold text-[#143020] tracking-tight leading-tight">
-            Manajemen Stok &amp; Bahan Baku
-          </h1>
+        <header className="flex flex-col gap-3.5">
+          {/* Baris 1: Judul di Kiri & ONLINE SYNC + Admin/Owner di Kanan Atas */}
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <h1 className="font-display text-2xl sm:text-[1.85rem] xl:text-[2.1rem] font-bold text-[#143020] tracking-tight leading-tight">
+              Manajemen Stok &amp; Bahan Baku
+            </h1>
 
-          {/* Right Controls: Aksi Utama + Online Sync + Admin Profile */}
-          <div className="print:hidden flex items-center gap-2.5 flex-wrap shrink-0">
+            <div className="print:hidden flex items-center gap-2.5 flex-wrap shrink-0">
+              {/* Online Sync Pill */}
+              <div className="h-9 flex items-center gap-2 px-3.5 bg-[#E6F4EC] border border-[#B2DEC2] text-[#14532D] text-[11px] font-semibold tracking-wide rounded-full shrink-0 whitespace-nowrap">
+                <span className="w-2 h-2 rounded-full bg-[#16A34A] animate-pulse shrink-0" />
+                <span>ONLINE SYNC</span>
+              </div>
+
+              {/* User Profile: Admin / Owner */}
+              <div className="flex items-center gap-2.5 pl-2.5 shrink-0">
+                <div className="text-right">
+                  <div className="text-xs font-bold text-[#143020] leading-tight whitespace-nowrap">
+                    {user?.name || "Admin"}
+                  </div>
+                  <div className="text-[11px] text-[#C87B28] font-medium leading-tight mt-0.5 whitespace-nowrap">
+                    {user?.role || "Owner"}
+                  </div>
+                </div>
+                <div className="w-9 h-9 rounded-full bg-[#EE9B2B] text-white font-semibold text-xs flex items-center justify-center shadow-2xs shrink-0">
+                  <User size={16} strokeWidth={2} />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Baris 2: Tombol Aksi Stok */}
+          <div className="print:hidden flex items-center gap-2.5 flex-wrap">
             <button
               type="button"
               onClick={() => window.print()}
@@ -1725,27 +1751,6 @@ export default function StokPage() {
               <PlusCircle size={14} />
               <span>Tambah Bahan Baru</span>
             </button>
-
-            {/* Online Sync Pill */}
-            <div className="h-9 flex items-center gap-2 px-3.5 bg-[#E6F4EC] border border-[#B2DEC2] text-[#14532D] text-[11px] font-semibold tracking-wide rounded-full shrink-0 whitespace-nowrap">
-              <span className="w-2 h-2 rounded-full bg-[#16A34A] animate-pulse shrink-0" />
-              <span>ONLINE SYNC</span>
-            </div>
-
-            {/* User Profile: Admin / Owner */}
-            <div className="flex items-center gap-2.5 pl-2 shrink-0">
-              <div className="text-right">
-                <div className="text-xs font-bold text-[#143020] leading-tight whitespace-nowrap">
-                  {user?.name || "Admin"}
-                </div>
-                <div className="text-[11px] text-[#C87B28] font-medium leading-tight mt-0.5 whitespace-nowrap">
-                  {user?.role || "Owner"}
-                </div>
-              </div>
-              <div className="w-9 h-9 rounded-full bg-[#EE9B2B] text-white font-semibold text-xs flex items-center justify-center shadow-2xs shrink-0">
-                <User size={16} strokeWidth={2} />
-              </div>
-            </div>
           </div>
         </header>
 
