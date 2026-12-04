@@ -613,27 +613,53 @@ export default function PengaturanTokoPage() {
           </button>
         </div>
 
-        {/* TOP EDITORIAL HEADER BAR (SERAGAM DENGAN RINGKASAN) */}
-        <header className="flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-3 flex-wrap">
-            <h1 className="font-display text-2xl sm:text-[1.85rem] xl:text-[2.1rem] font-bold text-[#143020] tracking-tight leading-tight">
-              Pengaturan &amp; Konfigurasi Toko
-            </h1>
-            {hasUnsavedChanges ? (
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FBEBD7] border border-[#F0D4B0] text-[#B86A14] text-[11px] font-semibold whitespace-nowrap">
-                <Clock size={12} className="shrink-0" />
-                <span>Belum Disimpan</span>
-              </span>
-            ) : (
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#E6F4EC] border border-[#B2DEC2] text-[#14532D] text-[11px] font-semibold whitespace-nowrap">
-                <CheckCircle2 size={12} className="shrink-0" />
-                <span>Tersimpan</span>
-              </span>
-            )}
+        {/* TOP EDITORIAL HEADER BAR (SERAGAM DENGAN RINGKASAN, STOK & KASIR) */}
+        <header className="flex flex-col gap-3.5">
+          {/* Baris 1: Judul + Status Simpan di Kiri & ONLINE SYNC + Admin/Owner di Kanan Atas */}
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="flex items-center gap-3 flex-wrap">
+              <h1 className="font-display text-2xl sm:text-[1.85rem] xl:text-[2.1rem] font-bold text-[#143020] tracking-tight leading-tight">
+                Pengaturan &amp; Konfigurasi Toko
+              </h1>
+              {hasUnsavedChanges ? (
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FBEBD7] border border-[#F0D4B0] text-[#B86A14] text-[11px] font-semibold whitespace-nowrap">
+                  <Clock size={12} className="shrink-0" />
+                  <span>Belum Disimpan</span>
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#E6F4EC] border border-[#B2DEC2] text-[#14532D] text-[11px] font-semibold whitespace-nowrap">
+                  <CheckCircle2 size={12} className="shrink-0" />
+                  <span>Tersimpan</span>
+                </span>
+              )}
+            </div>
+
+            <div className="print:hidden flex items-center gap-2.5 flex-wrap shrink-0">
+              {/* Online Sync Pill */}
+              <div className="h-9 flex items-center gap-2 px-3.5 bg-[#E6F4EC] border border-[#B2DEC2] text-[#14532D] text-[11px] font-semibold tracking-wide rounded-full shrink-0 whitespace-nowrap">
+                <span className="w-2 h-2 rounded-full bg-[#16A34A] animate-pulse shrink-0" />
+                <span>ONLINE SYNC</span>
+              </div>
+
+              {/* User Profile: Admin / Owner */}
+              <div className="flex items-center gap-2.5 pl-2.5 shrink-0">
+                <div className="text-right">
+                  <div className="text-xs font-bold text-[#143020] leading-tight whitespace-nowrap">
+                    {user?.name || "Admin"}
+                  </div>
+                  <div className="text-[11px] text-[#C87B28] font-medium leading-tight mt-0.5 whitespace-nowrap">
+                    {user?.role || "Owner"}
+                  </div>
+                </div>
+                <div className="w-9 h-9 rounded-full bg-[#EE9B2B] text-white font-semibold text-xs flex items-center justify-center shadow-2xs shrink-0">
+                  <User size={16} strokeWidth={2} />
+                </div>
+              </div>
+            </div>
           </div>
 
-          {/* Right Controls: Reset, Simpan, Online Sync & Admin Owner Profile */}
-          <div className="print:hidden flex items-center gap-2.5 flex-wrap shrink-0">
+          {/* Baris 2: Tombol Reset & Simpan Perubahan */}
+          <div className="print:hidden flex items-center gap-2.5 flex-wrap">
             <button
               type="button"
               onClick={() => setShowResetModal(true)}
@@ -650,27 +676,6 @@ export default function PengaturanTokoPage() {
               {isSaving && <RefreshCw size={13} className="animate-spin" />}
               <span>{isSaving ? "Menyimpan..." : "Simpan Perubahan"}</span>
             </button>
-
-            {/* Online Sync Pill */}
-            <div className="h-9 flex items-center gap-2 px-3.5 bg-[#E6F4EC] border border-[#B2DEC2] text-[#14532D] text-[11px] font-semibold tracking-wide rounded-full shrink-0 whitespace-nowrap">
-              <span className="w-2 h-2 rounded-full bg-[#16A34A] animate-pulse shrink-0" />
-              <span>ONLINE SYNC</span>
-            </div>
-
-            {/* User Profile: Admin / Owner */}
-            <div className="flex items-center gap-2.5 pl-2 shrink-0">
-              <div className="text-right">
-                <div className="text-xs font-bold text-[#143020] leading-tight whitespace-nowrap">
-                  {user?.name || "Admin"}
-                </div>
-                <div className="text-[11px] text-[#C87B28] font-medium leading-tight mt-0.5 whitespace-nowrap">
-                  {user?.role || "Owner"}
-                </div>
-              </div>
-              <div className="w-9 h-9 rounded-full bg-[#EE9B2B] text-white font-semibold text-xs flex items-center justify-center shadow-2xs shrink-0">
-                <User size={16} strokeWidth={2} />
-              </div>
-            </div>
           </div>
         </header>
 
