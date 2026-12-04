@@ -1262,8 +1262,8 @@ export default function TransaksiPage() {
 
   const activeHourPoint =
     dynamicHourlyChart.points[hoveredHourIdx] || dynamicHourlyChart.points[9];
-  const tooltipX = Math.min(Math.max(activeHourPoint.x - 68, 48), 595);
-  const tooltipY = Math.max(activeHourPoint.omzetY - 38, 4);
+  const tooltipX = Math.min(Math.max(activeHourPoint.x - 84, 48), 565);
+  const tooltipY = Math.max(activeHourPoint.omzetY - 40, 4);
 
   const activeDonutCategory =
     hoveredCategoryIdx !== null
@@ -1477,24 +1477,8 @@ export default function TransaksiPage() {
             Analitik Transaksi &amp; Penjualan
           </h1>
 
-          {/* Right Controls: Excel, Export PDF, Online Sync, Admin Owner Profile */}
+          {/* Right Controls: Online Sync & Admin Owner Profile */}
           <div className="print:hidden flex items-center gap-2.5 flex-wrap shrink-0">
-            <button
-              type="button"
-              onClick={handleExportExcel}
-              className="h-9 px-4 rounded-full border border-[#1E4A2D] bg-[#FEFCF8] hover:bg-[#ECF5EE] text-[#143020] text-xs font-semibold cursor-pointer transition whitespace-nowrap shrink-0"
-            >
-              Excel
-            </button>
-
-            <button
-              type="button"
-              onClick={() => window.print()}
-              className="h-9 px-4 rounded-full bg-[#194528] hover:bg-[#12331D] text-white text-xs font-semibold shadow-2xs cursor-pointer transition whitespace-nowrap shrink-0"
-            >
-              Export PDF
-            </button>
-
             {/* Online Sync Pill */}
             <div className="h-9 flex items-center gap-2 px-3.5 bg-[#E6F4EC] border border-[#B2DEC2] text-[#14532D] text-[11px] font-semibold tracking-wide rounded-full shrink-0 whitespace-nowrap">
               <span className="w-2 h-2 rounded-full bg-[#16A34A] animate-pulse shrink-0" />
@@ -1529,9 +1513,9 @@ export default function TransaksiPage() {
           </div>
         </header>
 
-        {/* BARIS FILTER PERIODE & SYNC POS */}
+        {/* BARIS FILTER PERIODE, SYNC POS & EKSPOR */}
         <section className="print:hidden bg-[#FEFCF8] rounded-2xl px-4 sm:px-5 py-3.5 shadow-[0_1px_2px_rgba(20,48,32,0.03)] border border-[#E6DFD2] flex flex-col">
-          {/* Baris Atas: Tab Filter Periode (Kiri) & Tombol Sync POS (Kanan) */}
+          {/* Baris Atas: Tab Filter Periode (Kiri) & Tombol Sync POS + Excel + Export PDF (Kanan) */}
           <div className="flex flex-wrap items-center justify-between gap-3 w-full">
             {/* Period Switcher Tabs */}
             <div className="flex items-center flex-wrap bg-[#F4EFE4] p-1 rounded-xl border border-[#E6DFD2] text-xs gap-1">
@@ -1564,18 +1548,34 @@ export default function TransaksiPage() {
               </button>
             </div>
 
-            {/* Sync POS (Kanan) */}
-            <div className="flex items-center gap-2.5 shrink-0 ml-auto">
+            {/* Sync POS + Excel + Export PDF (Kanan) */}
+            <div className="flex items-center gap-2.5 flex-wrap shrink-0 ml-auto">
               <button
                 type="button"
                 onClick={handleSyncPos}
-                className="flex items-center gap-1.5 px-3.5 py-1.5 bg-[#E6F4EC] hover:bg-[#D5ECDF] border border-[#B2DEC2] text-[#14532D] rounded-full text-xs font-semibold transition cursor-pointer whitespace-nowrap"
+                className="h-9 flex items-center gap-1.5 px-3.5 bg-[#E6F4EC] hover:bg-[#D5ECDF] border border-[#B2DEC2] text-[#14532D] rounded-full text-xs font-semibold transition cursor-pointer whitespace-nowrap"
                 title="Klik untuk sinkronisasi manual dengan mesin kasir POS"
               >
                 {isSyncing && (
                   <RefreshCw size={13} className="text-[#16A34A] animate-spin" />
                 )}
                 <span>{isSyncing ? "Syncing POS..." : "Sync POS: Live"}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleExportExcel}
+                className="h-9 px-4 rounded-full border border-[#1E4A2D] bg-[#FEFCF8] hover:bg-[#ECF5EE] text-[#143020] text-xs font-semibold cursor-pointer transition whitespace-nowrap shrink-0"
+              >
+                Excel
+              </button>
+
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="h-9 px-4 rounded-full bg-[#194528] hover:bg-[#12331D] text-white text-xs font-semibold shadow-2xs cursor-pointer transition whitespace-nowrap shrink-0"
+              >
+                Export PDF
               </button>
             </div>
           </div>
@@ -1877,19 +1877,20 @@ export default function TransaksiPage() {
                   />
 
                   {/* Peak 1 Badge: PEAK 1: MAKAN SIANG */}
-                  <g transform="translate(200, 32)">
+                  <g transform="translate(177, 29)">
                     <rect
                       x="0"
                       y="0"
-                      width="108"
-                      height="18"
-                      rx="4"
+                      width="136"
+                      height="22"
+                      rx="6"
                       fill="#FFFBEB"
                       stroke="#F59E0B"
+                      strokeWidth="1.2"
                     />
                     <text
-                      x="54"
-                      y="12.5"
+                      x="68"
+                      y="14.5"
                       textAnchor="middle"
                       className="fill-[#B45309] text-[9.5px] font-bold"
                     >
@@ -1898,19 +1899,20 @@ export default function TransaksiPage() {
                   </g>
 
                   {/* Peak 2 Badge: PEAK 2: MAKAN MALAM */}
-                  <g transform="translate(486, 31)">
+                  <g transform="translate(453.5, 29)">
                     <rect
                       x="0"
                       y="0"
-                      width="110"
-                      height="17"
-                      rx="4"
+                      width="144"
+                      height="22"
+                      rx="6"
                       fill="#FEF2F2"
                       stroke="#EF4444"
+                      strokeWidth="1.2"
                     />
                     <text
-                      x="55"
-                      y="11.5"
+                      x="72"
+                      y="14.5"
                       textAnchor="middle"
                       className="fill-[#DC2626] text-[9.5px] font-bold"
                     >
@@ -1994,16 +1996,16 @@ export default function TransaksiPage() {
                     <rect
                       x="0"
                       y="0"
-                      width="142"
-                      height="24"
-                      rx="5"
+                      width="168"
+                      height="26"
+                      rx="6"
                       fill="#1F2937"
                       stroke="#F59E0B"
                       strokeWidth="1.5"
                     />
                     <text
-                      x="71"
-                      y="15.5"
+                      x="84"
+                      y="16.5"
                       textAnchor="middle"
                       className="fill-white text-[9.5px] font-semibold"
                     >
