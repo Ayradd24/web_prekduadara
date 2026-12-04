@@ -20,7 +20,6 @@ import {
   Edit3,
   Power,
   Printer,
-  RefreshCw,
   Repeat,
   ScanBarcode,
   Search,
@@ -1479,26 +1478,52 @@ export default function KasirShiftPage() {
 
       {/* 2. AREA KONTEN UTAMA */}
       <main className="flex-1 flex flex-col gap-5 px-5 sm:px-8 lg:px-10 py-6 sm:py-7 print:p-0 overflow-x-hidden max-w-full print:overflow-visible">
-        {/* TOP EDITORIAL HEADER BAR (SERAGAM DENGAN RINGKASAN) */}
-        <header className="flex flex-wrap items-center justify-between gap-4">
-          <h1 className="font-display text-2xl sm:text-[1.85rem] xl:text-[2.1rem] font-bold text-[#143020] tracking-tight leading-tight">
-            Pengaturan &amp; Manajemen Kasir
-          </h1>
+        {/* TOP EDITORIAL HEADER BAR (SERAGAM DENGAN RINGKASAN & STOK) */}
+        <header className="flex flex-col gap-3.5">
+          {/* Baris 1: Judul di Kiri & ONLINE SYNC + Admin/Owner di Kanan Atas */}
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <h1 className="font-display text-2xl sm:text-[1.85rem] xl:text-[2.1rem] font-bold text-[#143020] tracking-tight leading-tight">
+              Pengaturan &amp; Manajemen Kasir
+            </h1>
 
-          {/* Info Cetak Saat Mode Print */}
-          <div className="hidden print:block text-right text-xs text-neutral-950">
-            <div className="font-display font-bold text-black">
-              Laporan Staf Kasir &amp; Shift • PrekDuaDara
+            {/* Info Cetak Saat Mode Print */}
+            <div className="hidden print:block text-right text-xs text-neutral-950">
+              <div className="font-display font-bold text-black">
+                Laporan Staf Kasir &amp; Shift • PrekDuaDara
+              </div>
+              <div className="mt-0.5">
+                Total Kasir Terfilter: {filteredKasir.length} Staf • Online:{" "}
+                {kpiStats.kasirOnline} Kasir
+              </div>
             </div>
-            <div className="mt-0.5">
-              Total Kasir Terfilter: {filteredKasir.length} Staf • Online:{" "}
-              {kpiStats.kasirOnline} Kasir
+
+            <div className="print:hidden flex items-center gap-2.5 flex-wrap shrink-0">
+              {/* Online Sync Pill */}
+              <div className="h-9 flex items-center gap-2 px-3.5 bg-[#E6F4EC] border border-[#B2DEC2] text-[#14532D] text-[11px] font-semibold tracking-wide rounded-full shrink-0 whitespace-nowrap">
+                <span className="w-2 h-2 rounded-full bg-[#16A34A] animate-pulse shrink-0" />
+                <span>ONLINE SYNC</span>
+              </div>
+
+              {/* User Profile: Admin / Owner */}
+              <div className="flex items-center gap-2.5 pl-2.5 shrink-0">
+                <div className="text-right">
+                  <div className="text-xs font-bold text-[#143020] leading-tight whitespace-nowrap">
+                    {user?.name || "Admin"}
+                  </div>
+                  <div className="text-[11px] text-[#C87B28] font-medium leading-tight mt-0.5 whitespace-nowrap">
+                    {user?.role || "Owner"}
+                  </div>
+                </div>
+                <div className="w-9 h-9 rounded-full bg-[#EE9B2B] text-white font-semibold text-xs flex items-center justify-center shadow-2xs shrink-0">
+                  <User size={16} strokeWidth={2} />
+                </div>
+              </div>
             </div>
           </div>
 
-          {/* Right Controls: Filter Shift, Cetak, Refresh, Tambah Kasir, Online Sync, Admin Profile */}
-          <div className="print:hidden flex items-center gap-2.5 flex-wrap shrink-0">
-            {/* Filter Shift Dropdown */}
+          {/* Baris 2: Filter Shift, Cetak & Tambah Kasir Baru */}
+          <div className="print:hidden flex items-center gap-2.5 flex-wrap">
+            {/* Filter Shift Dropdown (buka ke kanan dengan left-0 agar tidak tertutup sidebar) */}
             <div ref={shiftDropdownRef} className="relative shrink-0">
               <button
                 type="button"
@@ -1516,7 +1541,7 @@ export default function KasirShiftPage() {
               </button>
 
               {showShiftDropdown && (
-                <div className="absolute right-0 mt-1.5 w-56 bg-[#FEFCF8] border border-[#E6DFD2] rounded-xl shadow-xl z-30 py-1.5 text-xs">
+                <div className="absolute left-0 mt-1.5 w-60 bg-[#FEFCF8] border border-[#E6DFD2] rounded-xl shadow-xl z-50 py-1.5 text-xs">
                   {[
                     { key: "Semua", label: "Semua Shift" },
                     { key: "Pagi", label: "Shift Pagi (08:00 - 12:00)" },
@@ -1547,26 +1572,9 @@ export default function KasirShiftPage() {
             <button
               type="button"
               onClick={() => window.print()}
-              className="h-9 px-3.5 rounded-full shrink-0 whitespace-nowrap bg-[#FEFCF8] border border-[#1E4A2D] hover:bg-[#ECF5EE] text-[#143020] text-xs font-semibold transition cursor-pointer"
+              className="h-9 px-4 rounded-full shrink-0 whitespace-nowrap bg-[#FEFCF8] border border-[#1E4A2D] hover:bg-[#ECF5EE] text-[#143020] text-xs font-semibold transition cursor-pointer"
             >
               Cetak
-            </button>
-
-            {/* Tombol Refresh dari Database */}
-            <button
-              type="button"
-              onClick={() => {
-                loadCashiersFromDB();
-                showToast("Menyinkronkan ulang data tabel kasir...", "info");
-              }}
-              title="Refresh Data dari Database"
-              aria-label="Refresh Data dari Database"
-              className="h-9 w-9 justify-center shrink-0 rounded-full bg-[#FEFCF8] border border-[#1E4A2D] hover:bg-[#ECF5EE] text-[#143020] transition flex items-center cursor-pointer"
-            >
-              <RefreshCw
-                size={14}
-                className={isLoading ? "animate-spin text-[#DF7B17]" : ""}
-              />
             </button>
 
             {/* Tambah Kasir Baru Button */}
@@ -1588,27 +1596,6 @@ export default function KasirShiftPage() {
               <UserPlus size={14} className="shrink-0" />
               <span>Tambah Kasir Baru</span>
             </button>
-
-            {/* Online Sync Pill */}
-            <div className="h-9 flex items-center gap-2 px-3.5 bg-[#E6F4EC] border border-[#B2DEC2] text-[#14532D] text-[11px] font-semibold tracking-wide rounded-full shrink-0 whitespace-nowrap">
-              <span className="w-2 h-2 rounded-full bg-[#16A34A] animate-pulse shrink-0" />
-              <span>ONLINE SYNC</span>
-            </div>
-
-            {/* User Profile: Admin / Owner */}
-            <div className="flex items-center gap-2.5 pl-2 shrink-0">
-              <div className="text-right">
-                <div className="text-xs font-bold text-[#143020] leading-tight whitespace-nowrap">
-                  {user?.name || "Admin"}
-                </div>
-                <div className="text-[11px] text-[#C87B28] font-medium leading-tight mt-0.5 whitespace-nowrap">
-                  {user?.role || "Owner"}
-                </div>
-              </div>
-              <div className="w-9 h-9 rounded-full bg-[#EE9B2B] text-white font-semibold text-xs flex items-center justify-center shadow-2xs shrink-0">
-                <User size={16} strokeWidth={2} />
-              </div>
-            </div>
           </div>
         </header>
 
