@@ -1,18 +1,21 @@
 "use client";
 
 import React, { useState, useMemo, useRef, useEffect, useCallback } from "react";
-import Image from "next/image";
 import Sidebar from "@/components/Sidebar";
 import AiStockForecastSection, {
   type ForecastItem,
   type ForecastResponseData,
 } from "@/components/AiStockForecastSection";
+import { useAuth } from "@/context/AuthContext";
 import { useStok } from "@/context/StokContext";
 import { API_BASE_URL, getAuthHeaders } from "@/lib/api";
 import {
   AlertTriangle,
+  Boxes,
   CheckCircle2,
   ClipboardCheck,
+  Clock,
+  Coins,
   PackagePlus,
   Plus,
   PlusCircle,
@@ -410,6 +413,7 @@ function mapBackendStockToInventory(item: {
 }
 
 export default function StokPage() {
+  const { user } = useAuth();
   const { fetchStocks } = useStok();
 
   const [rawInventory, setRawInventory] = useState<InventoryDetailItem[]>([]);
@@ -1091,10 +1095,10 @@ export default function StokPage() {
   }, [inventory, poQuantities]);
 
   return (
-    <div className="min-h-screen print:min-h-0 bg-[#FAF6E9] print:bg-white flex p-4 sm:p-6 print:p-0 gap-6 font-sans items-start text-black">
+    <div className="min-h-screen print:min-h-0 bg-[#FAF6EC] print:bg-white flex font-sans items-stretch text-[#143020]">
       {/* Toast Notification */}
       {toastMsg && (
-        <div className="print:hidden fixed bottom-6 right-6 z-50 bg-[#2D452B] text-white border border-[#415C3E] px-4 py-3 rounded-xl shadow-xl flex items-center gap-3 text-xs sm:text-sm font-bold transition-all">
+        <div className="print:hidden fixed bottom-6 right-6 z-50 bg-[#102B1B] text-[#F4EFE4] border border-[#285038] px-4 py-3 rounded-xl shadow-xl flex items-center gap-3 text-xs sm:text-sm font-semibold transition-all">
           <div className="w-6 h-6 rounded-full bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center text-emerald-300 shrink-0">
             <CheckCircle2 size={15} />
           </div>
@@ -1675,67 +1679,24 @@ export default function StokPage() {
       )}
 
       {/* SIDEBAR NAVIGASI UTAMA */}
-      <Sidebar />
+      <div className="print:hidden shrink-0">
+        <Sidebar />
+      </div>
 
       {/* KONTEN UTAMA */}
-      <main className="flex-1 min-w-0 flex flex-col gap-5">
-        {/* TOP NAVBAR HEADER (SERAGAM DI SELURUH HALAMAN DASHBOARD) */}
-        <header className="bg-white rounded-2xl px-6 py-4 shadow-sm border border-neutral-200 flex flex-wrap items-center justify-between gap-4">
-          {/* Logo & Subtitle */}
-          <div className="flex items-center gap-3">
-            <Image
-              src="/logo.png"
-              alt="Logo PrekDuaDara"
-              width={40}
-              height={40}
-              className="w-10 h-10 rounded-full object-cover border border-neutral-200 shadow-xs shrink-0"
-            />
-            <div>
-              <div className="font-display font-bold text-lg text-[#EA8E18] tracking-tight leading-tight">
-                PrekDuaDara
-              </div>
-              <div className="text-xs text-neutral-800 font-medium leading-tight mt-0.5">
-                Manajemen Stok &amp; Inventaris Dapur
-              </div>
-            </div>
-          </div>
-
-          {/* Right Controls: Online Sync & Admin Profile */}
-          <div className="print:hidden flex items-center gap-3 flex-wrap sm:flex-nowrap shrink-0">
-            {/* Online Sync Pill */}
-            <div className="h-9 flex items-center gap-2 px-3.5 bg-[#E8F8F0] border border-[#A7F3D0] text-[#047857] text-xs font-semibold rounded-full shrink-0 whitespace-nowrap">
-              <span className="w-2 h-2 rounded-full bg-[#10B981] animate-pulse shrink-0"></span>
-              <span>ONLINE SYNC</span>
-            </div>
-
-            {/* User Profile: Admin / Owner */}
-            <div className="flex items-center gap-2.5 pl-3 border-l border-neutral-200 shrink-0">
-              <div className="text-right">
-                <div className="text-xs font-semibold text-black leading-tight whitespace-nowrap">
-                  Admin
-                </div>
-                <div className="text-[11px] text-[#EA8E18] font-medium leading-tight mt-0.5 whitespace-nowrap">
-                  Owner
-                </div>
-              </div>
-              <div className="w-9 h-9 rounded-full bg-gradient-to-tr from-[#EA8E18] to-[#FBBF24] text-white font-semibold text-xs flex items-center justify-center shadow-xs shrink-0">
-                <User size={16} />
-              </div>
-            </div>
-          </div>
-        </header>
-
-        {/* PAGE TITLE & ACTION SECTION */}
-        <section className="print:hidden bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-neutral-200 flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
-          <h2 className="font-display text-base sm:text-lg font-bold text-black tracking-tight">
+      <main className="flex-1 min-w-0 flex flex-col gap-5 px-5 sm:px-8 lg:px-10 py-6 sm:py-7 print:p-0">
+        {/* TOP EDITORIAL HEADER BAR (SERAGAM DENGAN RINGKASAN) */}
+        <header className="flex flex-wrap items-center justify-between gap-4">
+          <h1 className="font-display text-2xl sm:text-[1.85rem] xl:text-[2.1rem] font-bold text-[#143020] tracking-tight leading-tight">
             Manajemen Stok &amp; Bahan Baku
-          </h2>
+          </h1>
 
-          <div className="flex flex-wrap items-center gap-2.5 shrink-0 self-end lg:self-center">
+          {/* Right Controls: Aksi Utama + Online Sync + Admin Profile */}
+          <div className="print:hidden flex items-center gap-2.5 flex-wrap shrink-0">
             <button
               type="button"
               onClick={() => window.print()}
-              className="px-3.5 py-2 bg-white border border-neutral-400 hover:bg-gray-50 rounded-xl text-xs font-semibold text-black transition cursor-pointer whitespace-nowrap"
+              className="h-9 px-3.5 rounded-full border border-[#1E4A2D] bg-[#FEFCF8] hover:bg-[#ECF5EE] text-[#143020] text-xs font-semibold transition cursor-pointer whitespace-nowrap shrink-0"
             >
               Cetak Laporan
             </button>
@@ -1743,7 +1704,7 @@ export default function StokPage() {
             <button
               type="button"
               onClick={handleExportExcel}
-              className="px-3.5 py-2 bg-emerald-50 border border-emerald-300 hover:bg-emerald-100 rounded-xl text-xs font-semibold text-emerald-800 transition cursor-pointer whitespace-nowrap"
+              className="h-9 px-3.5 rounded-full border border-[#1E4A2D] bg-[#FEFCF8] hover:bg-[#ECF5EE] text-[#143020] text-xs font-semibold transition cursor-pointer whitespace-nowrap shrink-0"
             >
               Export Excel
             </button>
@@ -1751,7 +1712,7 @@ export default function StokPage() {
             <button
               type="button"
               onClick={handleOpenOpnameModal}
-              className="px-3.5 py-2 bg-white border border-neutral-400 hover:bg-gray-50 rounded-xl text-xs font-semibold text-black transition cursor-pointer whitespace-nowrap"
+              className="h-9 px-3.5 rounded-full border border-[#1E4A2D] bg-[#FEFCF8] hover:bg-[#ECF5EE] text-[#143020] text-xs font-semibold transition cursor-pointer whitespace-nowrap shrink-0"
             >
               Audit / Opname Fisik
             </button>
@@ -1759,26 +1720,52 @@ export default function StokPage() {
             <button
               type="button"
               onClick={() => setShowAddModal(true)}
-              className="flex items-center justify-center gap-1.5 px-3.5 py-2 bg-[#F3A712] hover:bg-[#df980e] text-black font-semibold text-xs rounded-xl shadow-xs transition cursor-pointer whitespace-nowrap"
+              className="h-9 px-4 rounded-full bg-[#194528] hover:bg-[#12331D] text-white font-semibold text-xs shadow-2xs transition cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5 shrink-0"
             >
               <PlusCircle size={14} />
-              <span>+ Tambah Bahan Baru</span>
+              <span>Tambah Bahan Baru</span>
             </button>
+
+            {/* Online Sync Pill */}
+            <div className="h-9 flex items-center gap-2 px-3.5 bg-[#E6F4EC] border border-[#B2DEC2] text-[#14532D] text-[11px] font-semibold tracking-wide rounded-full shrink-0 whitespace-nowrap">
+              <span className="w-2 h-2 rounded-full bg-[#16A34A] animate-pulse shrink-0" />
+              <span>ONLINE SYNC</span>
+            </div>
+
+            {/* User Profile: Admin / Owner */}
+            <div className="flex items-center gap-2.5 pl-2 shrink-0">
+              <div className="text-right">
+                <div className="text-xs font-bold text-[#143020] leading-tight whitespace-nowrap">
+                  {user?.name || "Admin"}
+                </div>
+                <div className="text-[11px] text-[#C87B28] font-medium leading-tight mt-0.5 whitespace-nowrap">
+                  {user?.role || "Owner"}
+                </div>
+              </div>
+              <div className="w-9 h-9 rounded-full bg-[#EE9B2B] text-white font-semibold text-xs flex items-center justify-center shadow-2xs shrink-0">
+                <User size={16} strokeWidth={2} />
+              </div>
+            </div>
           </div>
-        </section>
+        </header>
 
         {/* 4 SUMMARY KPI CARDS */}
         <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 print:grid-cols-4 gap-4 print:gap-3">
           {/* Card 1: TOTAL ITEM AKTIF */}
-          <div className="bg-white rounded-2xl p-4 print:p-3.5 shadow-sm print:shadow-none border border-neutral-200">
-            <p className="text-[11px] font-semibold text-neutral-700 uppercase tracking-wider whitespace-nowrap">
-              TOTAL ITEM AKTIF
-            </p>
-            <div className="mt-2 flex items-baseline gap-1.5">
-              <span className="text-2xl print:text-lg font-extrabold text-black whitespace-nowrap tabular-nums">
+          <div className="bg-[#FEFCF8] rounded-2xl p-5 print:p-3.5 shadow-[0_1px_2px_rgba(20,48,32,0.03)] print:shadow-none border border-[#E6DFD2] flex flex-col justify-between">
+            <div className="flex items-start justify-between gap-2">
+              <p className="text-[11px] font-bold text-[#1D3526] uppercase tracking-[0.06em] leading-snug">
+                TOTAL ITEM AKTIF
+              </p>
+              <span className="w-8 h-8 rounded-full bg-[#FBEBD7] text-[#DF7B17] flex items-center justify-center shrink-0 print:hidden">
+                <Boxes size={15} strokeWidth={1.85} />
+              </span>
+            </div>
+            <div className="mt-2.5 flex items-baseline gap-1.5">
+              <span className="text-[1.75rem] print:text-lg font-extrabold text-[#DF7B17] leading-none whitespace-nowrap tabular-nums">
                 {kpiStats.totalItems}
               </span>
-              <span className="text-xs font-medium text-neutral-800 whitespace-nowrap">
+              <span className="text-xs font-medium text-[#4A564D] whitespace-nowrap">
                 Bahan Baku
               </span>
             </div>
@@ -1786,27 +1773,38 @@ export default function StokPage() {
 
           {/* Card 2: STOK KRITIS / RESTOCK */}
           <div
-            className={`rounded-2xl p-4 print:p-3.5 shadow-sm print:shadow-none border ${
+            className={`rounded-2xl p-5 print:p-3.5 shadow-[0_1px_2px_rgba(20,48,32,0.03)] print:shadow-none border flex flex-col justify-between ${
               kpiStats.criticalCount > 0
-                ? "bg-[#FFF5F5] border-red-300"
-                : "bg-emerald-50/60 border-emerald-300"
+                ? "bg-[#FFF6F6] border-red-200"
+                : "bg-[#FEFCF8] border-[#E6DFD2]"
             }`}
           >
-            <p
-              className={`text-[11px] font-semibold uppercase tracking-wider whitespace-nowrap ${
-                kpiStats.criticalCount > 0
-                  ? "text-[#DC2626]"
-                  : "text-emerald-800"
-              }`}
-            >
-              STOK KRITIS / RESTOCK
-            </p>
-            <div className="mt-2 flex items-baseline gap-1.5">
-              <span
-                className={`text-2xl print:text-lg font-extrabold whitespace-nowrap tabular-nums ${
+            <div className="flex items-start justify-between gap-2">
+              <p
+                className={`text-[11px] font-bold uppercase tracking-[0.06em] leading-snug ${
                   kpiStats.criticalCount > 0
                     ? "text-[#DC2626]"
-                    : "text-emerald-800"
+                    : "text-[#1D3526]"
+                }`}
+              >
+                STOK KRITIS / RESTOCK
+              </p>
+              <span
+                className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 print:hidden ${
+                  kpiStats.criticalCount > 0
+                    ? "bg-red-100 text-[#DC2626]"
+                    : "bg-[#E6F4EC] text-[#14532D]"
+                }`}
+              >
+                <AlertTriangle size={15} strokeWidth={1.85} />
+              </span>
+            </div>
+            <div className="mt-2.5 flex items-baseline gap-1.5">
+              <span
+                className={`text-[1.75rem] print:text-lg font-extrabold leading-none whitespace-nowrap tabular-nums ${
+                  kpiStats.criticalCount > 0
+                    ? "text-[#DC2626]"
+                    : "text-[#DF7B17]"
                 }`}
               >
                 {kpiStats.criticalCount}
@@ -1815,47 +1813,57 @@ export default function StokPage() {
                 className={`text-xs font-medium whitespace-nowrap ${
                   kpiStats.criticalCount > 0
                     ? "text-red-700"
-                    : "text-emerald-700"
+                    : "text-[#4A564D]"
                 }`}
               >
                 Bahan Baku
               </span>
             </div>
             <div
-              className={`mt-1.5 flex items-center gap-1.5 text-xs font-medium min-w-0 ${
+              className={`mt-2 flex items-center gap-1.5 text-xs font-medium min-w-0 ${
                 kpiStats.criticalCount > 0
                   ? "text-[#DC2626]"
-                  : "text-emerald-700"
+                  : "text-[#14532D]"
               }`}
               title={kpiStats.criticalLabel}
             >
-              <AlertTriangle size={14} className="shrink-0" />
+              <AlertTriangle size={13} className="shrink-0" />
               <span className="truncate">{kpiStats.criticalLabel}</span>
             </div>
           </div>
 
           {/* Card 3: KETAHANAN OPERASIONAL */}
-          <div className="bg-white rounded-2xl p-4 print:p-3.5 shadow-sm print:shadow-none border border-neutral-200">
-            <p className="text-[11px] font-semibold text-neutral-700 uppercase tracking-wider whitespace-nowrap">
-              KETAHANAN OPERASIONAL
-            </p>
-            <div className="mt-2 flex items-baseline gap-1.5">
-              <span className="text-2xl print:text-lg font-extrabold text-black whitespace-nowrap tabular-nums">
+          <div className="bg-[#FEFCF8] rounded-2xl p-5 print:p-3.5 shadow-[0_1px_2px_rgba(20,48,32,0.03)] print:shadow-none border border-[#E6DFD2] flex flex-col justify-between">
+            <div className="flex items-start justify-between gap-2">
+              <p className="text-[11px] font-bold text-[#1D3526] uppercase tracking-[0.06em] leading-snug">
+                KETAHANAN OPERASIONAL
+              </p>
+              <span className="w-8 h-8 rounded-full bg-[#FBEBD7] text-[#DF7B17] flex items-center justify-center shrink-0 print:hidden">
+                <Clock size={15} strokeWidth={1.85} />
+              </span>
+            </div>
+            <div className="mt-2.5 flex items-baseline gap-1.5">
+              <span className="text-[1.75rem] print:text-lg font-extrabold text-[#DF7B17] leading-none whitespace-nowrap tabular-nums">
                 {kpiStats.avgDays}
               </span>
-              <span className="text-xs font-medium text-neutral-800 whitespace-nowrap">
+              <span className="text-xs font-medium text-[#4A564D] whitespace-nowrap">
                 Hari
               </span>
             </div>
           </div>
 
           {/* Card 4: NILAI TOTAL INVENTARIS */}
-          <div className="bg-white rounded-2xl p-4 print:p-3.5 shadow-sm print:shadow-none border border-neutral-200">
-            <p className="text-[11px] font-semibold text-neutral-700 uppercase tracking-wider whitespace-nowrap">
-              NILAI TOTAL INVENTARIS
-            </p>
-            <div className="mt-2">
-              <span className="text-lg xl:text-xl print:text-base font-extrabold text-black whitespace-nowrap tabular-nums">
+          <div className="bg-[#FEFCF8] rounded-2xl p-5 print:p-3.5 shadow-[0_1px_2px_rgba(20,48,32,0.03)] print:shadow-none border border-[#E6DFD2] flex flex-col justify-between">
+            <div className="flex items-start justify-between gap-2">
+              <p className="text-[11px] font-bold text-[#1D3526] uppercase tracking-[0.06em] leading-snug">
+                NILAI TOTAL INVENTARIS
+              </p>
+              <span className="w-8 h-8 rounded-full bg-[#FBEBD7] text-[#DF7B17] flex items-center justify-center shrink-0 print:hidden">
+                <Coins size={15} strokeWidth={1.85} />
+              </span>
+            </div>
+            <div className="mt-2.5">
+              <span className="text-[1.45rem] xl:text-[1.55rem] print:text-base font-extrabold text-[#DF7B17] leading-none whitespace-nowrap tabular-nums">
                 Rp {Math.round(kpiStats.totalValue).toLocaleString("id-ID")}
               </span>
             </div>
@@ -1875,14 +1883,14 @@ export default function StokPage() {
         {/* 2-COLUMN MAIN CONTENT: LEFT (TABLE) & RIGHT (MUTATION FORM & LOGS) */}
         <section className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-stretch">
           {/* LEFT COLUMN: TABLE (8 COLS) */}
-          <div className="xl:col-span-8 print:col-span-12 bg-white rounded-2xl p-3.5 sm:p-4 md:p-5 shadow-sm border border-neutral-200 flex flex-col justify-between gap-4 h-full">
+          <div className="xl:col-span-8 print:col-span-12 bg-[#FEFCF8] rounded-2xl p-4 sm:p-5 shadow-[0_1px_2px_rgba(20,48,32,0.03)] border border-[#E6DFD2] flex flex-col justify-between gap-4 h-full">
             <div className="flex flex-col gap-4 flex-1">
             {/* SEARCH & STATUS FILTER */}
             <div className="print:hidden flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
               <div className="relative flex-1">
                 <Search
                   size={15}
-                  className="absolute left-3.5 top-1/2 -translate-y-1/2 text-neutral-400"
+                  className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#8E877B]"
                 />
                 <input
                   type="text"
@@ -1892,7 +1900,7 @@ export default function StokPage() {
                     setSearchQuery(e.target.value);
                     setActivePage(1);
                   }}
-                  className="w-full pl-9 pr-8 py-2 border border-neutral-300 rounded-xl text-xs font-medium text-black placeholder:text-neutral-400 focus:outline-none focus:border-[#D97706] bg-gray-50/50"
+                  className="w-full pl-9 pr-8 py-2.5 border border-[#E0D8C9] rounded-xl text-xs font-medium text-[#143020] placeholder:text-[#8E877B] focus:outline-none focus:border-[#DF7B17] bg-[#FAF6EC]/50 transition"
                 />
                 {searchQuery && (
                   <button
@@ -1901,7 +1909,7 @@ export default function StokPage() {
                       setSearchQuery("");
                       setActivePage(1);
                     }}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-neutral-500 hover:text-black cursor-pointer"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#6B726A] hover:text-[#143020] cursor-pointer"
                   >
                     <X size={13} />
                   </button>
@@ -1909,7 +1917,7 @@ export default function StokPage() {
               </div>
 
               <div className="flex items-center gap-2 self-end md:self-auto shrink-0">
-                <div className="flex items-center gap-1.5 text-xs font-semibold text-neutral-800">
+                <div className="flex items-center gap-1.5 text-xs font-semibold text-[#4E5A50]">
                   <span>STATUS:</span>
                   <select
                     value={statusFilter}
@@ -1917,7 +1925,11 @@ export default function StokPage() {
                       setStatusFilter(e.target.value);
                       setActivePage(1);
                     }}
-                    className="border border-neutral-400 rounded-xl px-2.5 py-1.5 text-xs font-medium text-black bg-white focus:outline-none focus:border-[#D97706] cursor-pointer"
+                    className={`border rounded-full px-3.5 py-2 text-xs font-semibold text-[#143020] bg-[#FEFCF8] focus:outline-none focus:border-[#DF7B17] cursor-pointer transition ${
+                      statusFilter !== "Semua Status"
+                        ? "border-[#DF9132]"
+                        : "border-[#E0D8C9] hover:border-[#CBBFA9]"
+                    }`}
                   >
                     <option value="Semua Status">Semua Status</option>
                     <option value="KRITIS">KRITIS</option>
@@ -1930,7 +1942,7 @@ export default function StokPage() {
                   type="button"
                   onClick={handleResetFilters}
                   title="Reset Filter"
-                  className="px-2.5 py-1.5 border border-neutral-400 rounded-xl text-black hover:bg-gray-100 transition cursor-pointer text-xs font-semibold"
+                  className="px-3.5 py-2 border border-[#E0D8C9] rounded-xl text-[#143020] bg-[#FEFCF8] hover:border-[#DF9132] hover:text-[#DF7B17] transition cursor-pointer text-xs font-semibold"
                 >
                   Reset
                 </button>
@@ -1938,7 +1950,7 @@ export default function StokPage() {
             </div>
 
             {/* CATEGORY TABS */}
-            <div className="print:hidden flex items-center gap-1.5 flex-wrap pb-1 text-[11px] font-semibold border-b border-neutral-200">
+            <div className="print:hidden flex items-center gap-1.5 flex-wrap pb-2.5 text-[11px] font-semibold border-b border-[#EDE7DA]">
               {(
                 [
                   "Semua Bahan",
@@ -1961,10 +1973,10 @@ export default function StokPage() {
                       setActiveCategory(cat);
                       setActivePage(1);
                     }}
-                    className={`px-2.5 py-1 rounded-lg whitespace-nowrap transition cursor-pointer ${
+                    className={`px-3 py-1.5 rounded-full whitespace-nowrap transition cursor-pointer border ${
                       activeCategory === cat
-                        ? "bg-[#F3A712] text-black shadow-2xs font-semibold"
-                        : "bg-gray-100 text-black font-medium hover:bg-gray-200"
+                        ? "bg-[#102B1B] text-[#F4EFE4] border-[#102B1B] shadow-2xs font-semibold"
+                        : "bg-[#F4EFE4] text-[#2A3A2E] border-[#E6DFD2] font-medium hover:bg-[#EAE2D1]"
                     }`}
                   >
                     {cat} ({count})
@@ -1986,7 +1998,7 @@ export default function StokPage() {
                   <col className="w-[7%] print:hidden" />
                 </colgroup>
                 <thead>
-                  <tr className="border-b border-neutral-300 text-[10px] font-semibold text-neutral-700 uppercase tracking-wider bg-gray-50/50">
+                  <tr className="border-y border-[#E6DFD2] text-[10px] font-bold text-[#4E5A50] uppercase tracking-wider bg-[#F5F0E6]">
                     <th className="py-2.5 px-2.5">BAHAN BAKU</th>
                     <th className="py-2.5 px-1.5">KATEGORI</th>
                     <th className="py-2.5 px-1.5">STOK</th>
@@ -2148,10 +2160,10 @@ export default function StokPage() {
             </div>
 
             {/* Pagination & Summary */}
-            <div className="print:hidden pt-3 border-t border-neutral-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-neutral-800 font-medium">
+            <div className="print:hidden pt-3 border-t border-[#EDE7DA] flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-[#5A635C] font-medium">
               <div>
                 Menampilkan{" "}
-                <strong className="text-black font-semibold">
+                <strong className="text-[#143020] font-semibold">
                   {paginatedInventory.length} dari {filteredInventory.length}
                 </strong>{" "}
                 item bahan baku operasional
@@ -2162,7 +2174,7 @@ export default function StokPage() {
                   type="button"
                   disabled={currentPage <= 1}
                   onClick={() => setActivePage((p) => Math.max(1, p - 1))}
-                  className="px-3 py-1.5 border border-neutral-400 rounded-lg text-black font-medium hover:text-black hover:bg-gray-50 disabled:opacity-40 disabled:pointer-events-none transition cursor-pointer"
+                  className="px-3 py-1.5 border border-[#DDD4C4] rounded-lg text-[#143020] font-medium hover:bg-[#F5F0E6] disabled:opacity-40 disabled:pointer-events-none transition cursor-pointer"
                 >
                   Sebelumnya
                 </button>
@@ -2173,8 +2185,8 @@ export default function StokPage() {
                     onClick={() => setActivePage(p)}
                     className={`w-7 h-7 rounded-lg font-semibold transition cursor-pointer ${
                       currentPage === p
-                        ? "bg-[#F3A712] text-black shadow-2xs"
-                        : "border border-neutral-400 text-black hover:bg-gray-50"
+                        ? "bg-[#102B1B] text-[#F4EFE4] shadow-2xs"
+                        : "border border-[#DDD4C4] text-[#143020] hover:bg-[#F5F0E6]"
                     }`}
                   >
                     {p}
@@ -2186,7 +2198,7 @@ export default function StokPage() {
                   onClick={() =>
                     setActivePage((p) => Math.min(totalPages, p + 1))
                   }
-                  className="px-3 py-1.5 border border-neutral-400 rounded-lg text-black font-semibold hover:bg-gray-50 disabled:opacity-40 disabled:pointer-events-none transition cursor-pointer"
+                  className="px-3 py-1.5 border border-[#DDD4C4] rounded-lg text-[#143020] font-semibold hover:bg-[#F5F0E6] disabled:opacity-40 disabled:pointer-events-none transition cursor-pointer"
                 >
                   Selanjutnya
                 </button>
@@ -2197,9 +2209,9 @@ export default function StokPage() {
           {/* RIGHT COLUMN: PENYESUAIAN CEPAT (DAPUR & KASIR) & LOG MUTASI (4 COLS) */}
           <div className="print:hidden xl:col-span-4 flex flex-col gap-5">
             {/* CARD 1: PENYESUAIAN CEPAT */}
-            <div className="bg-white rounded-2xl p-5 shadow-sm border border-neutral-200 flex flex-col gap-4">
-              <div className="pb-3.5 border-b border-neutral-200">
-                <h3 className="font-display font-bold text-base text-black">
+            <div className="bg-[#FEFCF8] rounded-2xl p-5 shadow-[0_1px_2px_rgba(20,48,32,0.03)] border border-[#E6DFD2] flex flex-col gap-4">
+              <div className="pb-3.5 border-b border-[#EDE7DA]">
+                <h3 className="font-display font-bold text-base text-[#143020]">
                   Penyesuaian Cepat
                 </h3>
               </div>
@@ -2326,7 +2338,7 @@ export default function StokPage() {
 
                 <button
                   type="submit"
-                  className="w-full py-3 bg-[#F3A712] hover:bg-[#df980e] text-black font-semibold text-xs sm:text-sm rounded-xl shadow-xs transition cursor-pointer mt-1"
+                  className="w-full py-3 bg-[#194528] hover:bg-[#12331D] text-white font-semibold text-xs sm:text-sm rounded-xl shadow-xs transition cursor-pointer mt-1"
                 >
                   Simpan Mutasi Stok
                 </button>
@@ -2334,15 +2346,15 @@ export default function StokPage() {
             </div>
 
             {/* CARD 2: LOG MUTASI */}
-            <div className="bg-white rounded-2xl p-5 shadow-sm border border-neutral-200 flex flex-col gap-4">
-              <div className="flex items-center justify-between pb-3.5 border-b border-neutral-200">
-                <h3 className="font-display font-bold text-base text-black">
+            <div className="bg-[#FEFCF8] rounded-2xl p-5 shadow-[0_1px_2px_rgba(20,48,32,0.03)] border border-[#E6DFD2] flex flex-col gap-4">
+              <div className="flex items-center justify-between pb-3.5 border-b border-[#EDE7DA]">
+                <h3 className="font-display font-bold text-base text-[#143020]">
                   Log Mutasi Hari Ini
                 </h3>
                 <button
                   type="button"
                   onClick={() => setShowLogsModal(true)}
-                  className="text-xs font-semibold text-[#D97706] hover:underline cursor-pointer"
+                  className="text-xs font-semibold text-[#DF7B17] hover:underline cursor-pointer"
                 >
                   Lihat Semua
                 </button>

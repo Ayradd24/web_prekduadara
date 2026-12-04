@@ -7,14 +7,15 @@ import React, {
   useMemo,
   useRef,
 } from "react";
-import Image from "next/image";
 import Sidebar from "@/components/Sidebar";
 import TimeWheelPicker from "@/components/TimeWheelPicker";
+import { useAuth } from "@/context/AuthContext";
 import { API_BASE_URL, getAuthHeaders } from "@/lib/api";
 import {
   AlertTriangle,
   CheckCircle2,
   ChevronDown,
+  Coffee,
   CreditCard,
   Edit3,
   Power,
@@ -26,7 +27,10 @@ import {
   ShieldCheck,
   Trash2,
   User,
+  UserCheck,
   UserPlus,
+  Users,
+  UserX,
   X,
 } from "lucide-react";
 
@@ -156,6 +160,7 @@ function generateNextCashierCode(list: KasirItem[]): string {
 }
 
 export default function KasirShiftPage() {
+  const { user } = useAuth();
   const [kasirList, setKasirList] = useState<KasirItem[]>([]);
   const [drawersByBranch, setDrawersByBranch] =
     useState<Record<SingleBranchName, BranchDrawerState>>(INITIAL_DRAWERS);
@@ -1119,13 +1124,13 @@ export default function KasirShiftPage() {
   };
 
   return (
-    <div className="min-h-screen print:min-h-0 bg-[#FAF6E9] print:bg-white flex p-4 sm:p-6 print:p-0 gap-6 font-sans items-start text-black">
+    <div className="min-h-screen print:min-h-0 bg-[#FAF6EC] print:bg-white flex font-sans items-stretch text-[#143020]">
       {/* Toast Notification Seragam */}
       {toastMsg && (
         <div
-          className={`print:hidden fixed bottom-6 right-6 z-50 px-4 py-3 rounded-xl shadow-xl flex items-center gap-3 text-xs sm:text-sm font-bold text-white border transition-all ${
+          className={`print:hidden fixed bottom-6 right-6 z-50 px-4 py-3 rounded-xl shadow-xl flex items-center gap-3 text-xs sm:text-sm font-semibold text-white border transition-all ${
             toastMsg.type === "success"
-              ? "bg-[#2D452B] border-[#415C3E]"
+              ? "bg-[#102B1B] border-[#285038]"
               : toastMsg.type === "warning"
                 ? "bg-amber-600 border-amber-500"
                 : "bg-slate-800 border-slate-700"
@@ -1473,27 +1478,12 @@ export default function KasirShiftPage() {
       </div>
 
       {/* 2. AREA KONTEN UTAMA */}
-      <main className="flex-1 flex flex-col gap-5 overflow-x-hidden max-w-full print:overflow-visible">
-        {/* TOP NAVBAR HEADER (SERAGAM DI SELURUH HALAMAN DASHBOARD) */}
-        <header className="bg-white rounded-2xl px-6 py-4 shadow-sm border border-neutral-200 flex flex-wrap items-center justify-between gap-4">
-          {/* Logo & Subtitle */}
-          <div className="flex items-center gap-3">
-            <Image
-              src="/logo.png"
-              alt="Logo PrekDuaDara"
-              width={40}
-              height={40}
-              className="w-10 h-10 rounded-full object-cover border border-neutral-200 shadow-xs shrink-0"
-            />
-            <div>
-              <div className="font-display font-bold text-lg text-[#EA8E18] tracking-tight leading-tight">
-                PrekDuaDara
-              </div>
-              <div className="text-xs text-neutral-800 font-medium leading-tight mt-0.5">
-                Pengaturan Staf &amp; Kasir Restoran
-              </div>
-            </div>
-          </div>
+      <main className="flex-1 flex flex-col gap-5 px-5 sm:px-8 lg:px-10 py-6 sm:py-7 print:p-0 overflow-x-hidden max-w-full print:overflow-visible">
+        {/* TOP EDITORIAL HEADER BAR (SERAGAM DENGAN RINGKASAN) */}
+        <header className="flex flex-wrap items-center justify-between gap-4">
+          <h1 className="font-display text-2xl sm:text-[1.85rem] xl:text-[2.1rem] font-bold text-[#143020] tracking-tight leading-tight">
+            Pengaturan &amp; Manajemen Kasir
+          </h1>
 
           {/* Info Cetak Saat Mode Print */}
           <div className="hidden print:block text-right text-xs text-neutral-950">
@@ -1506,53 +1496,27 @@ export default function KasirShiftPage() {
             </div>
           </div>
 
-          {/* Right Controls: Online Sync & Admin Owner Profile */}
-          <div className="print:hidden flex items-center gap-3 flex-wrap sm:flex-nowrap shrink-0">
-            {/* Online Sync Pill */}
-            <div className="h-9 flex items-center gap-2 px-3.5 bg-[#E8F8F0] border border-[#A7F3D0] text-[#047857] text-xs font-semibold rounded-full shrink-0 whitespace-nowrap">
-              <span className="w-2 h-2 rounded-full bg-[#10B981] animate-pulse shrink-0"></span>
-              <span>ONLINE SYNC</span>
-            </div>
-
-            {/* User Profile: Admin / Owner */}
-            <div className="flex items-center gap-2.5 pl-3 border-l border-neutral-200 shrink-0">
-              <div className="text-right">
-                <div className="text-xs font-semibold text-black leading-tight whitespace-nowrap">
-                  Admin
-                </div>
-                <div className="text-[11px] text-[#EA8E18] font-medium leading-tight mt-0.5 whitespace-nowrap">
-                  Owner
-                </div>
-              </div>
-              <div className="w-9 h-9 rounded-full bg-gradient-to-tr from-[#EA8E18] to-[#FBBF24] text-white font-semibold text-xs flex items-center justify-center shadow-xs shrink-0">
-                <User size={16} />
-              </div>
-            </div>
-          </div>
-        </header>
-
-        {/* PAGE TITLE & ACTION ROW */}
-        <section className="print:hidden bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-neutral-200 flex flex-col xl:flex-row xl:items-center justify-between gap-4">
-          <h1 className="font-display text-base sm:text-lg font-bold text-black tracking-tight">
-            Pengaturan &amp; Manajemen Kasir
-          </h1>
-
-          <div className="flex items-center gap-2.5 self-start xl:self-auto flex-wrap sm:flex-nowrap shrink-0">
+          {/* Right Controls: Filter Shift, Cetak, Refresh, Tambah Kasir, Online Sync, Admin Profile */}
+          <div className="print:hidden flex items-center gap-2.5 flex-wrap shrink-0">
             {/* Filter Shift Dropdown */}
             <div ref={shiftDropdownRef} className="relative shrink-0">
               <button
                 type="button"
                 onClick={() => setShowShiftDropdown((prev) => !prev)}
-                className="h-9 w-[175px] justify-between shrink-0 whitespace-nowrap px-3.5 py-2 bg-white border border-neutral-400 hover:bg-gray-50 text-black rounded-xl text-xs font-semibold transition flex items-center gap-2 shadow-2xs cursor-pointer"
+                className={`h-9 px-3.5 rounded-full bg-[#FEFCF8] border text-[#143020] text-xs font-semibold transition flex items-center gap-2 cursor-pointer whitespace-nowrap ${
+                  selectedShiftFilter !== "Semua"
+                    ? "border-[#DF9132]"
+                    : "border-[#E0D8C9] hover:border-[#CBBFA9]"
+                }`}
               >
                 <span className="truncate">
-                  Filter Shift: {selectedShiftFilter}
+                  Shift: {selectedShiftFilter}
                 </span>
-                <ChevronDown size={14} className="text-black shrink-0" />
+                <ChevronDown size={14} className="text-[#4F5B51] shrink-0" />
               </button>
 
               {showShiftDropdown && (
-                <div className="absolute right-0 mt-1.5 w-56 bg-white border border-neutral-200 rounded-xl shadow-xl z-30 py-1.5 text-xs">
+                <div className="absolute right-0 mt-1.5 w-56 bg-[#FEFCF8] border border-[#E6DFD2] rounded-xl shadow-xl z-30 py-1.5 text-xs">
                   {[
                     { key: "Semua", label: "Semua Shift" },
                     { key: "Pagi", label: "Shift Pagi (08:00 - 12:00)" },
@@ -1566,10 +1530,10 @@ export default function KasirShiftPage() {
                         setSelectedShiftFilter(opt.key);
                         setShowShiftDropdown(false);
                       }}
-                      className={`w-full text-left px-4 py-2.5 hover:bg-amber-50/60 transition cursor-pointer ${
+                      className={`w-full text-left px-4 py-2.5 hover:bg-[#FAF5E9] transition cursor-pointer ${
                         selectedShiftFilter === opt.key
-                          ? "text-[#EA8E18] font-semibold bg-amber-50/40"
-                          : "text-black font-medium"
+                          ? "text-[#DF7B17] font-semibold bg-[#FAF5E9]/70"
+                          : "text-[#143020] font-medium"
                       }`}
                     >
                       {opt.label}
@@ -1583,7 +1547,7 @@ export default function KasirShiftPage() {
             <button
               type="button"
               onClick={() => window.print()}
-              className="h-9 px-3.5 py-2 shrink-0 whitespace-nowrap bg-white border border-neutral-400 hover:bg-gray-50 text-black rounded-xl text-xs font-semibold transition cursor-pointer"
+              className="h-9 px-3.5 rounded-full shrink-0 whitespace-nowrap bg-[#FEFCF8] border border-[#1E4A2D] hover:bg-[#ECF5EE] text-[#143020] text-xs font-semibold transition cursor-pointer"
             >
               Cetak
             </button>
@@ -1597,11 +1561,11 @@ export default function KasirShiftPage() {
               }}
               title="Refresh Data dari Database"
               aria-label="Refresh Data dari Database"
-              className="h-9 w-9 justify-center shrink-0 p-2 bg-white border border-neutral-400 hover:bg-gray-50 text-black rounded-xl transition flex items-center cursor-pointer"
+              className="h-9 w-9 justify-center shrink-0 rounded-full bg-[#FEFCF8] border border-[#1E4A2D] hover:bg-[#ECF5EE] text-[#143020] transition flex items-center cursor-pointer"
             >
               <RefreshCw
                 size={14}
-                className={isLoading ? "animate-spin text-[#EA8E18]" : ""}
+                className={isLoading ? "animate-spin text-[#DF7B17]" : ""}
               />
             </button>
 
@@ -1619,77 +1583,118 @@ export default function KasirShiftPage() {
                   "info"
                 );
               }}
-              className="h-9 w-[178px] justify-center shrink-0 whitespace-nowrap px-3.5 py-2 bg-[#F3A712] hover:bg-[#df980e] text-black rounded-xl text-xs font-semibold transition flex items-center gap-2 shadow-xs cursor-pointer"
+              className="h-9 px-4 rounded-full shrink-0 whitespace-nowrap bg-[#194528] hover:bg-[#12331D] text-white text-xs font-semibold transition inline-flex items-center gap-1.5 shadow-2xs cursor-pointer"
             >
               <UserPlus size={14} className="shrink-0" />
-              <span>+ Tambah Kasir Baru</span>
+              <span>Tambah Kasir Baru</span>
             </button>
+
+            {/* Online Sync Pill */}
+            <div className="h-9 flex items-center gap-2 px-3.5 bg-[#E6F4EC] border border-[#B2DEC2] text-[#14532D] text-[11px] font-semibold tracking-wide rounded-full shrink-0 whitespace-nowrap">
+              <span className="w-2 h-2 rounded-full bg-[#16A34A] animate-pulse shrink-0" />
+              <span>ONLINE SYNC</span>
+            </div>
+
+            {/* User Profile: Admin / Owner */}
+            <div className="flex items-center gap-2.5 pl-2 shrink-0">
+              <div className="text-right">
+                <div className="text-xs font-bold text-[#143020] leading-tight whitespace-nowrap">
+                  {user?.name || "Admin"}
+                </div>
+                <div className="text-[11px] text-[#C87B28] font-medium leading-tight mt-0.5 whitespace-nowrap">
+                  {user?.role || "Owner"}
+                </div>
+              </div>
+              <div className="w-9 h-9 rounded-full bg-[#EE9B2B] text-white font-semibold text-xs flex items-center justify-center shadow-2xs shrink-0">
+                <User size={16} strokeWidth={2} />
+              </div>
+            </div>
           </div>
-        </section>
+        </header>
 
         {/* 4 SUMMARY STAT CARDS */}
         <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 print:grid-cols-4 gap-4 print:gap-3">
           {/* Card 1: Total Kasir */}
-          <div className="bg-white rounded-2xl p-4 print:p-3.5 shadow-sm print:shadow-none border border-neutral-200">
-            <p className="text-[11px] font-semibold text-neutral-700 tracking-wider uppercase whitespace-nowrap">
-              TOTAL KASIR TERDAFTAR
-            </p>
-            <div className="mt-2 flex items-baseline gap-2">
-              <span className="text-2xl print:text-lg font-extrabold text-black whitespace-nowrap tabular-nums">
+          <div className="bg-[#FEFCF8] rounded-2xl p-5 print:p-3.5 shadow-[0_1px_2px_rgba(20,48,32,0.03)] print:shadow-none border border-[#E6DFD2] flex flex-col justify-between">
+            <div className="flex items-start justify-between gap-2">
+              <p className="text-[11px] font-bold text-[#1D3526] tracking-[0.06em] uppercase leading-snug">
+                TOTAL KASIR TERDAFTAR
+              </p>
+              <span className="w-8 h-8 rounded-full bg-[#FBEBD7] text-[#DF7B17] flex items-center justify-center shrink-0 print:hidden">
+                <Users size={15} strokeWidth={1.85} />
+              </span>
+            </div>
+            <div className="mt-2.5 flex items-baseline gap-2">
+              <span className="text-[1.75rem] print:text-lg font-extrabold text-[#DF7B17] leading-none whitespace-nowrap tabular-nums">
                 {kpiStats.totalKasir}
               </span>
-              <span className="text-xs font-medium text-neutral-800 whitespace-nowrap">
+              <span className="text-xs font-medium text-[#4A564D] whitespace-nowrap">
                 Staf Kasir
               </span>
             </div>
           </div>
 
           {/* Card 2: Sedang Bertugas */}
-          <div className="bg-white rounded-2xl p-4 print:p-3.5 shadow-sm print:shadow-none border border-neutral-200">
-            <div className="flex items-center gap-1.5 flex-wrap">
-              <p className="text-[11px] font-semibold text-neutral-700 tracking-wider uppercase whitespace-nowrap">
-                SEDANG BERTUGAS
-              </p>
-              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-semibold border border-emerald-200 shrink-0">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                Live
+          <div className="bg-[#FEFCF8] rounded-2xl p-5 print:p-3.5 shadow-[0_1px_2px_rgba(20,48,32,0.03)] print:shadow-none border border-[#E6DFD2] flex flex-col justify-between">
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <p className="text-[11px] font-bold text-[#1D3526] tracking-[0.06em] uppercase leading-snug">
+                  SEDANG BERTUGAS
+                </p>
+                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-[#E6F4EC] text-[#14532D] text-[10px] font-semibold border border-[#B2DEC2] shrink-0">
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#16A34A] animate-pulse" />
+                  Live
+                </span>
+              </div>
+              <span className="w-8 h-8 rounded-full bg-[#FBEBD7] text-[#DF7B17] flex items-center justify-center shrink-0 print:hidden">
+                <UserCheck size={15} strokeWidth={1.85} />
               </span>
             </div>
-            <div className="mt-2 flex items-baseline gap-2">
-              <span className="text-2xl print:text-lg font-extrabold text-black whitespace-nowrap tabular-nums">
+            <div className="mt-2.5 flex items-baseline gap-2">
+              <span className="text-[1.75rem] print:text-lg font-extrabold text-[#DF7B17] leading-none whitespace-nowrap tabular-nums">
                 {kpiStats.kasirOnline}
               </span>
-              <span className="text-xs font-medium text-neutral-800 whitespace-nowrap">
+              <span className="text-xs font-medium text-[#4A564D] whitespace-nowrap">
                 Kasir Online
               </span>
             </div>
           </div>
 
           {/* Card 3: Standby / Istirahat */}
-          <div className="bg-white rounded-2xl p-4 print:p-3.5 shadow-sm print:shadow-none border border-neutral-200">
-            <p className="text-[11px] font-semibold text-neutral-700 tracking-wider uppercase whitespace-nowrap">
-              STANDBY / ISTIRAHAT
-            </p>
-            <div className="mt-2 flex items-baseline gap-2">
-              <span className="text-2xl print:text-lg font-extrabold text-black whitespace-nowrap tabular-nums">
+          <div className="bg-[#FEFCF8] rounded-2xl p-5 print:p-3.5 shadow-[0_1px_2px_rgba(20,48,32,0.03)] print:shadow-none border border-[#E6DFD2] flex flex-col justify-between">
+            <div className="flex items-start justify-between gap-2">
+              <p className="text-[11px] font-bold text-[#1D3526] tracking-[0.06em] uppercase leading-snug">
+                STANDBY / ISTIRAHAT
+              </p>
+              <span className="w-8 h-8 rounded-full bg-[#FBEBD7] text-[#DF7B17] flex items-center justify-center shrink-0 print:hidden">
+                <Coffee size={15} strokeWidth={1.85} />
+              </span>
+            </div>
+            <div className="mt-2.5 flex items-baseline gap-2">
+              <span className="text-[1.75rem] print:text-lg font-extrabold text-[#DF7B17] leading-none whitespace-nowrap tabular-nums">
                 {kpiStats.kasirStandby}
               </span>
-              <span className="text-xs font-medium text-neutral-800 whitespace-nowrap">
+              <span className="text-xs font-medium text-[#4A564D] whitespace-nowrap">
                 Kasir
               </span>
             </div>
           </div>
 
           {/* Card 4: Off / Non-Aktif */}
-          <div className="bg-white rounded-2xl p-4 print:p-3.5 shadow-sm print:shadow-none border border-neutral-200">
-            <p className="text-[11px] font-semibold text-neutral-700 tracking-wider uppercase whitespace-nowrap">
-              OFF / NON-AKTIF
-            </p>
-            <div className="mt-2 flex items-baseline gap-2">
-              <span className="text-2xl print:text-lg font-extrabold text-black whitespace-nowrap tabular-nums">
+          <div className="bg-[#FEFCF8] rounded-2xl p-5 print:p-3.5 shadow-[0_1px_2px_rgba(20,48,32,0.03)] print:shadow-none border border-[#E6DFD2] flex flex-col justify-between">
+            <div className="flex items-start justify-between gap-2">
+              <p className="text-[11px] font-bold text-[#1D3526] tracking-[0.06em] uppercase leading-snug">
+                OFF / NON-AKTIF
+              </p>
+              <span className="w-8 h-8 rounded-full bg-[#FBEBD7] text-[#DF7B17] flex items-center justify-center shrink-0 print:hidden">
+                <UserX size={15} strokeWidth={1.85} />
+              </span>
+            </div>
+            <div className="mt-2.5 flex items-baseline gap-2">
+              <span className="text-[1.75rem] print:text-lg font-extrabold text-[#DF7B17] leading-none whitespace-nowrap tabular-nums">
                 {kpiStats.kasirOff}
               </span>
-              <span className="text-xs font-medium text-neutral-800 whitespace-nowrap">
+              <span className="text-xs font-medium text-[#4A564D] whitespace-nowrap">
                 Kasir
               </span>
             </div>
@@ -1698,10 +1703,10 @@ export default function KasirShiftPage() {
 
         {/* ACTIVE CASH DRAWER BANNER */}
         <section
-          className={`print:hidden rounded-2xl p-4 sm:p-5 border shadow-sm flex flex-col xl:flex-row items-stretch xl:items-center justify-between gap-5 ${
+          className={`print:hidden rounded-2xl p-4 sm:p-5 border shadow-[0_1px_2px_rgba(20,48,32,0.03)] flex flex-col xl:flex-row items-stretch xl:items-center justify-between gap-5 ${
             activeDrawer.isOpen
-              ? "bg-[#FFFDF7] border-[#F59E0B]/40"
-              : "bg-gray-50 border-neutral-300"
+              ? "bg-[#FEFCF8] border-[#DF9132]/50"
+              : "bg-[#F5F0E6] border-[#E0D8C9]"
           }`}
         >
           {/* Sisi Kiri: Operator & Counter Info */}
@@ -1793,14 +1798,14 @@ export default function KasirShiftPage() {
         <section className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
           {/* KOLOM KIRI: TABEL DAFTAR KASIR (8 cols, 12 on print) */}
           <div className="xl:col-span-8 print:col-span-12 flex flex-col gap-6">
-            <div className="bg-white rounded-2xl p-4 sm:p-5 print:p-3 shadow-sm print:shadow-none border border-neutral-200 flex flex-col gap-4">
+            <div className="bg-[#FEFCF8] rounded-2xl p-5 sm:p-6 print:p-3 shadow-[0_1px_2px_rgba(20,48,32,0.03)] print:shadow-none border border-[#E6DFD2] flex flex-col gap-4">
               {/* Header Tabel & Search */}
               <div className="print:hidden flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5 shrink-0">
-                  <h3 className="font-display text-base sm:text-lg font-bold text-black whitespace-nowrap">
+                  <h3 className="font-display text-lg font-bold text-[#143020] whitespace-nowrap">
                     Daftar Staf Kasir POS
                   </h3>
-                  <span className="px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-300 text-xs font-semibold tabular-nums whitespace-nowrap shrink-0">
+                  <span className="px-2.5 py-0.5 rounded-full bg-[#FBEBD7] text-[#B86A14] border border-[#F0D4B0] text-xs font-semibold tabular-nums whitespace-nowrap shrink-0">
                     {filteredKasir.length} Terdata
                   </span>
                 </div>
@@ -1810,14 +1815,14 @@ export default function KasirShiftPage() {
                   <div className="relative h-9 flex-1 sm:w-[250px] sm:flex-none shrink-0">
                     <Search
                       size={15}
-                      className="text-neutral-800 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                      className="text-[#8E877B] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
                     />
                     <input
                       type="text"
                       placeholder="Cari nama atau kode staf kasir..."
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
-                      className="h-9 w-full pl-9 pr-8 bg-gray-50 border border-neutral-300 rounded-xl text-xs sm:text-sm font-medium text-black placeholder:text-neutral-400 focus:outline-none focus:border-[#EA8E18]"
+                      className="h-9 w-full pl-9 pr-8 bg-[#FAF6EC]/50 border border-[#E0D8C9] rounded-xl text-xs sm:text-sm font-medium text-[#143020] placeholder:text-[#8E877B] focus:outline-none focus:border-[#DF7B17]"
                     />
                     {searchQuery !== "" && (
                       <button
@@ -1825,7 +1830,7 @@ export default function KasirShiftPage() {
                         onClick={() => setSearchQuery("")}
                         title="Hapus pencarian"
                         aria-label="Hapus pencarian"
-                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-neutral-500 hover:text-black cursor-pointer"
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#6B726A] hover:text-[#143020] cursor-pointer"
                       >
                         <X size={14} />
                       </button>
@@ -1838,7 +1843,7 @@ export default function KasirShiftPage() {
               <div className="overflow-x-auto print:overflow-visible">
                 <table className="w-full print:table-auto print:w-full print:text-[10px] text-left border-collapse text-xs sm:text-sm">
                   <thead>
-                    <tr className="border-y border-neutral-300 bg-gray-50 text-[11px] print:text-[9px] font-semibold text-neutral-700 uppercase tracking-wider">
+                    <tr className="border-y border-[#E6DFD2] bg-[#F5F0E6] text-[11px] print:text-[9px] font-bold text-[#4E5A50] uppercase tracking-wider">
                       <th className="py-2.5 px-2.5 whitespace-nowrap">
                         STAF KASIR
                       </th>
@@ -2014,12 +2019,12 @@ export default function KasirShiftPage() {
             </div>
 
             {/* BOX KEBIJAKAN KEAMANAN POS */}
-            <div className="print:hidden bg-white rounded-2xl p-6 shadow-sm border border-neutral-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+            <div className="print:hidden bg-[#FEFCF8] rounded-2xl p-6 shadow-[0_1px_2px_rgba(20,48,32,0.03)] border border-[#E6DFD2] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
               <div>
-                <h4 className="font-display font-bold text-black text-xs sm:text-sm">
+                <h4 className="font-display font-bold text-[#143020] text-sm">
                   Kebijakan Keamanan Kasir POS PrekDuaDara
                 </h4>
-                <p className="text-xs text-neutral-800 mt-1.5 font-medium">
+                <p className="text-xs text-[#4A564D] mt-1.5 font-medium">
                   Setiap pergantian operator wajib cetak struk rekap &apos;Shift
                   X-Report&apos; sebelum serah terima laci tunai.
                 </p>
@@ -2027,7 +2032,7 @@ export default function KasirShiftPage() {
               <button
                 type="button"
                 onClick={() => setShowSopModal(true)}
-                className="px-4 py-2.5 border border-neutral-400 hover:bg-gray-50 rounded-xl text-xs font-semibold text-black transition whitespace-nowrap shadow-2xs cursor-pointer"
+                className="px-4 py-2 border border-[#1E4A2D] hover:bg-[#ECF5EE] rounded-full text-xs font-semibold text-[#143020] transition whitespace-nowrap cursor-pointer"
               >
                 Lihat Panduan SOP
               </button>
@@ -2040,10 +2045,10 @@ export default function KasirShiftPage() {
             className="print:hidden xl:col-span-4 flex flex-col gap-6"
           >
             {/* CARD 1: FORM KASIR */}
-            <div className="bg-white rounded-2xl p-6 shadow-sm border border-neutral-200 flex flex-col gap-4">
+            <div className="bg-[#FEFCF8] rounded-2xl p-6 shadow-[0_1px_2px_rgba(20,48,32,0.03)] border border-[#E6DFD2] flex flex-col gap-4">
               {/* Header Form */}
-              <div className="flex items-center justify-between gap-3 border-b border-neutral-200 pb-3.5">
-                <h3 className="font-display font-bold text-black text-sm sm:text-base truncate">
+              <div className="flex items-center justify-between gap-3 border-b border-[#EDE7DA] pb-3.5">
+                <h3 className="font-display font-bold text-[#143020] text-base truncate">
                   {editingId ? `Edit Profil Kasir (${editingId})` : "Form Kasir"}
                 </h3>
                 {editingId && (
@@ -2273,13 +2278,13 @@ export default function KasirShiftPage() {
             </div>
 
             {/* CARD 2: KONEKSI HARDWARE KASIR */}
-            <div className="bg-white rounded-2xl p-6 shadow-sm border border-neutral-200 flex flex-col gap-3">
-              <div className="flex items-center justify-between border-b border-neutral-200 pb-3">
-                <span className="text-xs font-semibold text-neutral-700 tracking-wider uppercase">
+            <div className="bg-[#FEFCF8] rounded-2xl p-6 shadow-[0_1px_2px_rgba(20,48,32,0.03)] border border-[#E6DFD2] flex flex-col gap-3">
+              <div className="flex items-center justify-between border-b border-[#EDE7DA] pb-3">
+                <span className="text-xs font-bold text-[#4E5A50] tracking-wider uppercase">
                   KONEKSI HARDWARE KASIR ({activeDrawer.counter})
                 </span>
-                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700">
-                  <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#14532D]">
+                  <span className="w-2 h-2 rounded-full bg-[#16A34A] animate-pulse" />
                   Normal
                 </span>
               </div>
@@ -2316,8 +2321,8 @@ export default function KasirShiftPage() {
         </section>
 
         {/* FOOTER SYSTEM */}
-        <footer className="print:hidden pt-3 pb-4 border-t border-neutral-200 flex items-center justify-between text-xs text-neutral-700 font-medium">
-          <span className="font-display font-bold text-[#EA8E18]">
+        <footer className="print:hidden pt-2 pb-2 border-t border-[#E6DFD2] flex items-center justify-between text-xs text-[#6B726A] font-medium">
+          <span className="font-display font-bold text-[#DF7B17]">
             PrekDuaDara
           </span>
           <span>&copy; 2026 PrekDuaDara. All rights reserved.</span>

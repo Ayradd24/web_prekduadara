@@ -1,14 +1,15 @@
 "use client";
 
 import React, { useState, useMemo, useRef, useEffect, useCallback } from "react";
-import Image from "next/image";
 import Sidebar from "@/components/Sidebar";
 import { useAuth } from "@/context/AuthContext";
 import { API_BASE_URL, getAuthHeaders } from "@/lib/api";
 import {
   AlertTriangle,
   CheckCircle2,
+  Coins,
   Edit3,
+  Layers,
   PlusCircle,
   RefreshCw,
   Search,
@@ -649,16 +650,16 @@ export default function ManajemenMenuPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#FAF6E9] flex p-4 sm:p-6 gap-6 font-sans items-start text-black">
+    <div className="min-h-screen bg-[#FAF6EC] flex font-sans items-stretch text-[#143020]">
       {/* Toast Notification */}
       {toastMsg && (
         <div
-          className={`fixed bottom-6 right-6 z-50 px-4 py-3 rounded-xl shadow-xl flex items-center gap-3 text-xs sm:text-sm font-bold text-white border transition-all ${
+          className={`fixed bottom-6 right-6 z-50 px-4 py-3 rounded-xl shadow-xl flex items-center gap-3 text-xs sm:text-sm font-semibold text-white border transition-all ${
             toastMsg.type === "warning"
               ? "bg-amber-600 border-amber-500"
               : toastMsg.type === "info"
                 ? "bg-slate-800 border-slate-700"
-                : "bg-[#2D452B] border-[#415C3E]"
+                : "bg-[#102B1B] border-[#285038]"
           }`}
         >
           <div className="w-6 h-6 rounded-full bg-white/15 flex items-center justify-center shrink-0">
@@ -741,63 +742,21 @@ export default function ManajemenMenuPage() {
       </div>
 
       {/* 2. KONTEN UTAMA MANAJEMEN MENU */}
-      <main className="flex-1 flex flex-col gap-5 overflow-x-hidden max-w-full">
-        {/* TOP HEADER BAR (SERAGAM DENGAN SELURUH HALAMAN DASHBOARD) */}
-        <header className="bg-white rounded-2xl px-6 py-4 shadow-sm border border-neutral-200 flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <Image
-              src="/logo.png"
-              alt="Logo PrekDuaDara"
-              width={40}
-              height={40}
-              className="w-10 h-10 rounded-full object-cover border border-neutral-200 shadow-xs shrink-0"
-            />
-            <div>
-              <div className="font-display font-bold text-lg text-[#EA8E18] tracking-tight leading-tight">
-                PrekDuaDara
-              </div>
-              <div className="text-xs text-neutral-800 font-medium leading-tight mt-0.5">
-                Manajemen Menu &amp; Daftar Produk POS
-              </div>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-3 flex-wrap sm:flex-nowrap shrink-0">
-            <div className="h-9 flex items-center gap-2 px-3.5 bg-[#E8F8F0] border border-[#A7F3D0] text-[#047857] text-xs font-semibold rounded-full shrink-0 whitespace-nowrap">
-              <span className="w-2 h-2 rounded-full bg-[#10B981] animate-pulse shrink-0"></span>
-              <span>ONLINE SYNC</span>
-            </div>
-
-            <div className="flex items-center gap-2.5 pl-3 border-l border-neutral-200 shrink-0">
-              <div className="text-right">
-                <div className="text-xs font-semibold text-black leading-tight whitespace-nowrap">
-                  {user?.name || "Admin"}
-                </div>
-                <div className="text-[11px] text-[#EA8E18] font-medium leading-tight mt-0.5 whitespace-nowrap">
-                  {user?.role || "Owner"}
-                </div>
-              </div>
-              <div className="w-9 h-9 rounded-full bg-gradient-to-tr from-[#EA8E18] to-[#FBBF24] text-white font-semibold text-xs flex items-center justify-center shadow-xs shrink-0">
-                <User size={16} />
-              </div>
-            </div>
-          </div>
-        </header>
-
-        {/* PAGE TITLE & ACTION SECTION */}
-        <section className="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-neutral-200 flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
-          <h2 className="font-display text-base sm:text-lg font-bold text-black tracking-tight">
+      <main className="flex-1 flex flex-col gap-5 px-5 sm:px-8 lg:px-10 py-6 sm:py-7 overflow-x-hidden max-w-full">
+        {/* TOP EDITORIAL HEADER BAR (SERAGAM DENGAN RINGKASAN) */}
+        <header className="flex flex-wrap items-center justify-between gap-4">
+          <h1 className="font-display text-2xl sm:text-[1.85rem] xl:text-[2.1rem] font-bold text-[#143020] tracking-tight leading-tight">
             Manajemen Menu &amp; Katalog Produk
-          </h2>
+          </h1>
 
-          <div className="flex flex-wrap items-center gap-2.5 shrink-0 self-end lg:self-center">
+          <div className="flex items-center gap-2.5 flex-wrap shrink-0">
             <button
               type="button"
               onClick={() => {
                 loadProductsFromDB();
                 showToast("Menyegarkan daftar menu dari database...", "info");
               }}
-              className="px-3.5 py-2 bg-white border border-neutral-400 hover:bg-gray-50 rounded-xl text-xs font-semibold text-black transition cursor-pointer whitespace-nowrap"
+              className="h-9 px-4 rounded-full border border-[#1E4A2D] bg-[#FEFCF8] hover:bg-[#ECF5EE] text-[#143020] text-xs font-semibold transition cursor-pointer whitespace-nowrap shrink-0"
             >
               {isLoading ? "Memuat..." : "Segarkan Data"}
             </button>
@@ -810,68 +769,107 @@ export default function ManajemenMenuPage() {
                 el?.scrollIntoView({ behavior: "smooth", block: "nearest" });
                 setTimeout(() => nameInputRef.current?.focus(), 120);
               }}
-              className="flex items-center justify-center gap-1.5 px-3.5 py-2 bg-[#F3A712] hover:bg-[#df980e] text-black font-semibold text-xs rounded-xl shadow-xs transition cursor-pointer whitespace-nowrap"
+              className="h-9 px-4 rounded-full bg-[#194528] hover:bg-[#12331D] text-white font-semibold text-xs shadow-2xs transition cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5 shrink-0"
             >
               <PlusCircle size={14} />
-              <span>+ Tambah Menu Baru</span>
+              <span>Tambah Menu Baru</span>
             </button>
+
+            <div className="h-9 flex items-center gap-2 px-3.5 bg-[#E6F4EC] border border-[#B2DEC2] text-[#14532D] text-[11px] font-semibold tracking-wide rounded-full shrink-0 whitespace-nowrap">
+              <span className="w-2 h-2 rounded-full bg-[#16A34A] animate-pulse shrink-0" />
+              <span>ONLINE SYNC</span>
+            </div>
+
+            <div className="flex items-center gap-2.5 pl-2.5 shrink-0">
+              <div className="text-right">
+                <div className="text-xs font-bold text-[#143020] leading-tight whitespace-nowrap">
+                  {user?.name || "Admin"}
+                </div>
+                <div className="text-[11px] text-[#C87B28] font-medium leading-tight mt-0.5 whitespace-nowrap">
+                  {user?.role || "Owner"}
+                </div>
+              </div>
+              <div className="w-9 h-9 rounded-full bg-[#EE9B2B] text-white font-semibold text-xs flex items-center justify-center shadow-2xs shrink-0">
+                <User size={16} strokeWidth={2} />
+              </div>
+            </div>
           </div>
-        </section>
+        </header>
 
         {/* 4 SUMMARY KPI CARDS */}
         <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
           {/* Card 1: TOTAL MENU */}
-          <div className="bg-white rounded-2xl p-4 shadow-sm border border-neutral-200">
-            <p className="text-[11px] font-semibold text-neutral-700 uppercase tracking-wider whitespace-nowrap">
-              TOTAL MENU AKTIF
-            </p>
-            <div className="mt-2 flex items-baseline gap-1.5">
-              <span className="text-2xl font-extrabold text-black whitespace-nowrap tabular-nums">
+          <div className="bg-[#FEFCF8] rounded-2xl p-5 shadow-[0_1px_2px_rgba(20,48,32,0.03)] border border-[#E6DFD2] flex flex-col justify-between">
+            <div className="flex items-start justify-between gap-2">
+              <p className="text-[11px] font-bold text-[#1D3526] uppercase tracking-[0.06em] leading-snug">
+                TOTAL MENU AKTIF
+              </p>
+              <span className="w-8 h-8 rounded-full bg-[#FBEBD7] text-[#DF7B17] flex items-center justify-center shrink-0">
+                <UtensilsCrossed size={15} strokeWidth={1.85} />
+              </span>
+            </div>
+            <div className="mt-2.5 flex items-baseline gap-1.5">
+              <span className="text-[1.75rem] font-extrabold text-[#DF7B17] leading-none whitespace-nowrap tabular-nums">
                 {kpiStats.totalMenus}
               </span>
-              <span className="text-xs font-medium text-neutral-800 whitespace-nowrap">
+              <span className="text-xs font-medium text-[#4A564D] whitespace-nowrap">
                 Produk
               </span>
             </div>
           </div>
 
           {/* Card 2: PAKET MENU */}
-          <div className="bg-white rounded-2xl p-4 shadow-sm border border-neutral-200">
-            <p className="text-[11px] font-semibold text-neutral-700 uppercase tracking-wider whitespace-nowrap">
-              PAKET MENU UTAMA
-            </p>
-            <div className="mt-2 flex items-baseline gap-1.5">
-              <span className="text-2xl font-extrabold text-black whitespace-nowrap tabular-nums">
+          <div className="bg-[#FEFCF8] rounded-2xl p-5 shadow-[0_1px_2px_rgba(20,48,32,0.03)] border border-[#E6DFD2] flex flex-col justify-between">
+            <div className="flex items-start justify-between gap-2">
+              <p className="text-[11px] font-bold text-[#1D3526] uppercase tracking-[0.06em] leading-snug">
+                PAKET MENU UTAMA
+              </p>
+              <span className="w-8 h-8 rounded-full bg-[#FBEBD7] text-[#DF7B17] flex items-center justify-center shrink-0">
+                <Layers size={15} strokeWidth={1.85} />
+              </span>
+            </div>
+            <div className="mt-2.5 flex items-baseline gap-1.5">
+              <span className="text-[1.75rem] font-extrabold text-[#DF7B17] leading-none whitespace-nowrap tabular-nums">
                 {kpiStats.paketCount}
               </span>
-              <span className="text-xs font-medium text-neutral-800 whitespace-nowrap">
+              <span className="text-xs font-medium text-[#4A564D] whitespace-nowrap">
                 Paket
               </span>
             </div>
           </div>
 
           {/* Card 3: MENU TAMBAHAN */}
-          <div className="bg-white rounded-2xl p-4 shadow-sm border border-neutral-200">
-            <p className="text-[11px] font-semibold text-neutral-700 uppercase tracking-wider whitespace-nowrap">
-              MENU TAMBAHAN
-            </p>
-            <div className="mt-2 flex items-baseline gap-1.5">
-              <span className="text-2xl font-extrabold text-black whitespace-nowrap tabular-nums">
+          <div className="bg-[#FEFCF8] rounded-2xl p-5 shadow-[0_1px_2px_rgba(20,48,32,0.03)] border border-[#E6DFD2] flex flex-col justify-between">
+            <div className="flex items-start justify-between gap-2">
+              <p className="text-[11px] font-bold text-[#1D3526] uppercase tracking-[0.06em] leading-snug">
+                MENU TAMBAHAN
+              </p>
+              <span className="w-8 h-8 rounded-full bg-[#FBEBD7] text-[#DF7B17] flex items-center justify-center shrink-0">
+                <PlusCircle size={15} strokeWidth={1.85} />
+              </span>
+            </div>
+            <div className="mt-2.5 flex items-baseline gap-1.5">
+              <span className="text-[1.75rem] font-extrabold text-[#DF7B17] leading-none whitespace-nowrap tabular-nums">
                 {kpiStats.tambahanCount}
               </span>
-              <span className="text-xs font-medium text-neutral-800 whitespace-nowrap">
+              <span className="text-xs font-medium text-[#4A564D] whitespace-nowrap">
                 Add-on
               </span>
             </div>
           </div>
 
           {/* Card 4: RATA-RATA HARGA */}
-          <div className="bg-white rounded-2xl p-4 shadow-sm border border-neutral-200">
-            <p className="text-[11px] font-semibold text-neutral-700 uppercase tracking-wider whitespace-nowrap">
-              RATA-RATA HARGA
-            </p>
-            <div className="mt-2">
-              <span className="text-lg xl:text-xl font-extrabold text-black whitespace-nowrap tabular-nums">
+          <div className="bg-[#FEFCF8] rounded-2xl p-5 shadow-[0_1px_2px_rgba(20,48,32,0.03)] border border-[#E6DFD2] flex flex-col justify-between">
+            <div className="flex items-start justify-between gap-2">
+              <p className="text-[11px] font-bold text-[#1D3526] uppercase tracking-[0.06em] leading-snug">
+                RATA-RATA HARGA
+              </p>
+              <span className="w-8 h-8 rounded-full bg-[#FBEBD7] text-[#DF7B17] flex items-center justify-center shrink-0">
+                <Coins size={15} strokeWidth={1.85} />
+              </span>
+            </div>
+            <div className="mt-2.5">
+              <span className="text-[1.55rem] font-extrabold text-[#DF7B17] leading-none whitespace-nowrap tabular-nums">
                 {formatRupiah(kpiStats.avgPrice)}
               </span>
             </div>
@@ -883,8 +881,8 @@ export default function ManajemenMenuPage() {
           {/* LEFT COLUMN (8 COLS) */}
           <div className="xl:col-span-8 flex flex-col gap-5 h-full">
             {/* INFO CARD RINGKAS: 4 PILIHAN SAMBAL SAAT ORDER */}
-            <div className="bg-[#FAF8F3] rounded-2xl p-4 shadow-sm border border-amber-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5">
-              <h3 className="font-display text-xs sm:text-sm font-bold text-black">
+            <div className="bg-[#FEFCF8] rounded-2xl p-4 shadow-[0_1px_2px_rgba(20,48,32,0.03)] border border-[#E6DFD2] flex flex-col sm:flex-row sm:items-center justify-between gap-3.5">
+              <h3 className="font-display text-sm font-bold text-[#143020]">
                 4 Pilihan Sambal
               </h3>
 
@@ -904,14 +902,14 @@ export default function ManajemenMenuPage() {
             </div>
 
             {/* KARTU TABEL DAFTAR MENU */}
-            <div className="flex-1 bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-neutral-200 flex flex-col justify-between gap-4">
+            <div className="flex-1 bg-[#FEFCF8] rounded-2xl p-5 sm:p-6 shadow-[0_1px_2px_rgba(20,48,32,0.03)] border border-[#E6DFD2] flex flex-col justify-between gap-4">
               <div className="flex flex-col gap-4 flex-1">
               {/* SEARCH & RESET */}
               <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
                 <div className="relative flex-1">
                   <Search
                     size={15}
-                    className="absolute left-3.5 top-1/2 -translate-y-1/2 text-neutral-400"
+                    className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#8E877B]"
                   />
                   <input
                     type="text"
@@ -921,7 +919,7 @@ export default function ManajemenMenuPage() {
                       setSearchQuery(e.target.value);
                       setActivePage(1);
                     }}
-                    className="w-full pl-9 pr-8 py-2 border border-neutral-300 rounded-xl text-xs font-semibold text-black placeholder:text-neutral-400 focus:outline-none focus:border-[#D97706] bg-gray-50/50"
+                    className="w-full pl-9 pr-8 py-2.5 border border-[#E0D8C9] rounded-xl text-xs sm:text-sm font-medium text-[#143020] placeholder:text-[#8E877B] focus:outline-none focus:border-[#DF7B17] bg-[#FAF6EC]/50 transition"
                   />
                   {searchQuery && (
                     <button
@@ -930,7 +928,7 @@ export default function ManajemenMenuPage() {
                         setSearchQuery("");
                         setActivePage(1);
                       }}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-neutral-500 hover:text-black cursor-pointer"
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#6B726A] hover:text-[#143020] cursor-pointer"
                     >
                       <X size={13} />
                     </button>
@@ -941,14 +939,14 @@ export default function ManajemenMenuPage() {
                   type="button"
                   onClick={handleResetFilters}
                   title="Reset Filter"
-                  className="px-3 py-2 border border-neutral-400 rounded-xl text-black hover:bg-gray-100 transition cursor-pointer text-xs font-semibold shrink-0"
+                  className="px-4 py-2.5 border border-[#E0D8C9] rounded-xl text-[#143020] bg-[#FEFCF8] hover:border-[#DF9132] hover:text-[#DF7B17] transition cursor-pointer text-xs font-semibold shrink-0"
                 >
                   Reset
                 </button>
               </div>
 
               {/* CATEGORY TABS */}
-              <div className="flex items-center gap-1.5 flex-wrap pb-2 text-[11px] font-semibold border-b border-neutral-200">
+              <div className="flex items-center gap-1.5 flex-wrap pb-3 text-[11px] font-semibold border-b border-[#EDE7DA]">
                 {(
                   ["Semua Menu", "Paket Menu", "Tambahan"] as const
                 ).map((cat) => {
@@ -966,10 +964,10 @@ export default function ManajemenMenuPage() {
                         setActiveCategory(cat);
                         setActivePage(1);
                       }}
-                      className={`px-3 py-1.5 rounded-lg whitespace-nowrap transition cursor-pointer ${
+                      className={`px-3.5 py-1.5 rounded-full whitespace-nowrap transition cursor-pointer border ${
                         activeCategory === cat
-                          ? "bg-[#F3A712] text-black shadow-2xs font-semibold"
-                          : "bg-gray-100 text-black font-medium hover:bg-gray-200"
+                          ? "bg-[#102B1B] text-[#F4EFE4] border-[#102B1B] font-semibold shadow-2xs"
+                          : "bg-[#F4EFE4] text-[#2A3A2E] border-[#E6DFD2] font-medium hover:bg-[#EAE2D1]"
                       }`}
                     >
                       {cat} ({count})
@@ -989,7 +987,7 @@ export default function ManajemenMenuPage() {
                     <col className="w-[12%]" />
                   </colgroup>
                   <thead>
-                    <tr className="border-y border-neutral-300 bg-gray-50/80 text-[11px] font-semibold text-neutral-700 uppercase tracking-wider">
+                    <tr className="border-y border-[#E6DFD2] bg-[#F5F0E6] text-[11px] font-bold text-[#4E5A50] uppercase tracking-wider">
                       <th className="py-3 pl-4 pr-3 text-left whitespace-nowrap">
                         NAMA MENU
                       </th>
@@ -1139,10 +1137,10 @@ export default function ManajemenMenuPage() {
               </div>
 
               {/* PAGINATION & SUMMARY */}
-              <div className="pt-3 border-t border-neutral-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-neutral-800 font-medium">
+              <div className="pt-3 border-t border-[#EDE7DA] flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-[#5A635C] font-medium">
                 <div>
                   Menampilkan{" "}
-                  <strong className="text-black font-semibold">
+                  <strong className="text-[#143020] font-semibold">
                     {paginatedProducts.length} dari {filteredProducts.length}
                   </strong>{" "}
                   menu produk POS
@@ -1153,7 +1151,7 @@ export default function ManajemenMenuPage() {
                     type="button"
                     disabled={currentPage <= 1}
                     onClick={() => setActivePage((p) => Math.max(1, p - 1))}
-                    className="px-3 py-1.5 border border-neutral-400 rounded-lg text-black font-medium hover:text-black hover:bg-gray-50 disabled:opacity-40 disabled:pointer-events-none transition cursor-pointer"
+                    className="px-3 py-1.5 border border-[#DDD4C4] rounded-lg text-[#143020] font-medium hover:bg-[#F5F0E6] disabled:opacity-40 disabled:pointer-events-none transition cursor-pointer"
                   >
                     Sebelumnya
                   </button>
@@ -1164,8 +1162,8 @@ export default function ManajemenMenuPage() {
                       onClick={() => setActivePage(p)}
                       className={`w-7 h-7 rounded-lg font-semibold transition cursor-pointer ${
                         currentPage === p
-                          ? "bg-[#F3A712] text-black shadow-2xs"
-                          : "border border-neutral-400 text-black hover:bg-gray-50"
+                          ? "bg-[#102B1B] text-[#F4EFE4] shadow-2xs"
+                          : "border border-[#DDD4C4] text-[#143020] hover:bg-[#F5F0E6]"
                       }`}
                     >
                       {p}
@@ -1177,7 +1175,7 @@ export default function ManajemenMenuPage() {
                     onClick={() =>
                       setActivePage((p) => Math.min(totalPages, p + 1))
                     }
-                    className="px-3 py-1.5 border border-neutral-400 rounded-lg text-black font-semibold hover:bg-gray-50 disabled:opacity-40 disabled:pointer-events-none transition cursor-pointer"
+                    className="px-3 py-1.5 border border-[#DDD4C4] rounded-lg text-[#143020] font-semibold hover:bg-[#F5F0E6] disabled:opacity-40 disabled:pointer-events-none transition cursor-pointer"
                   >
                     Selanjutnya
                   </button>
@@ -1191,9 +1189,9 @@ export default function ManajemenMenuPage() {
             id="form-menu-cepat"
             className="xl:col-span-4 flex flex-col gap-5"
           >
-            <div className="bg-white rounded-2xl p-5 shadow-sm border border-neutral-200 flex flex-col gap-4">
-              <div className="pb-3.5 border-b border-neutral-200">
-                <h3 className="font-display font-bold text-base text-black">
+            <div className="bg-[#FEFCF8] rounded-2xl p-5 shadow-[0_1px_2px_rgba(20,48,32,0.03)] border border-[#E6DFD2] flex flex-col gap-4">
+              <div className="pb-3.5 border-b border-[#EDE7DA]">
+                <h3 className="font-display font-bold text-base text-[#143020]">
                   {editingId !== null
                     ? `Edit Menu #${editingId}`
                     : "Tambah Menu Baru"}
@@ -1412,7 +1410,7 @@ export default function ManajemenMenuPage() {
                   <button
                     type="submit"
                     disabled={isSubmitting}
-                    className="flex-1 py-3 bg-[#F3A712] hover:bg-[#df980e] disabled:opacity-60 text-black font-semibold text-xs sm:text-sm rounded-xl shadow-xs transition cursor-pointer"
+                    className="flex-1 py-3 bg-[#194528] hover:bg-[#12331D] disabled:opacity-60 text-white font-semibold text-xs sm:text-sm rounded-xl shadow-xs transition cursor-pointer"
                   >
                     {isSubmitting
                       ? "Menyimpan..."

@@ -7,9 +7,9 @@ import React, {
   useMemo,
   useCallback,
 } from "react";
-import Image from "next/image";
 import Sidebar from "@/components/Sidebar";
 import TimeWheelPicker from "@/components/TimeWheelPicker";
+import { useAuth } from "@/context/AuthContext";
 import { API_BASE_URL, getAuthHeaders } from "@/lib/api";
 import {
   AlertTriangle,
@@ -116,6 +116,7 @@ const DEFAULT_BRANCH_SETTINGS: Record<SingleBranchName, BranchStoreSettings> = {
 };
 
 export default function PengaturanTokoPage() {
+  const { user } = useAuth();
   // Gerai utama yang sedang dikonfigurasi
   const activeBranchKey: SingleBranchName = "Gerai Utama";
 
@@ -498,13 +499,13 @@ export default function PengaturanTokoPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#FAF6E9] flex p-4 sm:p-6 gap-6 font-sans items-start text-black">
+    <div className="min-h-screen bg-[#FAF6EC] flex font-sans items-stretch text-[#143020]">
       {/* Toast Notification */}
       {toastMsg && (
         <div
-          className={`fixed bottom-6 right-6 z-50 px-4 py-3 rounded-xl shadow-xl flex items-center gap-3 text-xs sm:text-sm font-bold text-white border transition-all ${
+          className={`fixed bottom-6 right-6 z-50 px-4 py-3 rounded-xl shadow-xl flex items-center gap-3 text-xs sm:text-sm font-semibold text-white border transition-all ${
             toastMsg.type === "success"
-              ? "bg-[#2D452B] border-[#415C3E]"
+              ? "bg-[#102B1B] border-[#285038]"
               : toastMsg.type === "warning"
                 ? "bg-amber-600 border-amber-500"
                 : "bg-slate-800 border-slate-700"
@@ -580,10 +581,12 @@ export default function PengaturanTokoPage() {
       )}
 
       {/* 1. SIDEBAR KIRI (KONSISTEN DENGAN SEMUA LAMAN DASHBOARD) */}
-      <Sidebar />
+      <div className="shrink-0">
+        <Sidebar />
+      </div>
 
       {/* 2. AREA KONTEN UTAMA */}
-      <main className="flex-1 flex flex-col gap-5 overflow-x-hidden max-w-full">
+      <main className="flex-1 flex flex-col gap-5 px-5 sm:px-8 lg:px-10 py-6 sm:py-7 overflow-x-hidden max-w-full">
         {/* FLOATING ACTION BUTTONS (MURNI HANYA DUA TOMBOL, SELALU MENGIKUTI SCROLL SAMPAI PALING DASAR HALAMAN) */}
         <div
           className={`fixed top-4 sm:top-5 right-4 sm:right-6 lg:right-10 z-50 flex items-center gap-2.5 transition-all duration-300 ${
@@ -595,7 +598,7 @@ export default function PengaturanTokoPage() {
           <button
             type="button"
             onClick={() => setShowResetModal(true)}
-            className="px-4 py-2.5 bg-white border border-neutral-400 hover:bg-gray-50 rounded-xl text-xs font-semibold text-black hover:text-black transition shadow-lg cursor-pointer"
+            className="h-9 px-4 bg-[#FEFCF8] border border-[#1E4A2D] hover:bg-[#ECF5EE] rounded-full text-xs font-semibold text-[#143020] transition shadow-lg cursor-pointer"
           >
             Reset ke Data Terakhir
           </button>
@@ -603,83 +606,38 @@ export default function PengaturanTokoPage() {
             type="button"
             onClick={handleSave}
             disabled={isSaving}
-            className="flex items-center gap-2 px-4 py-2.5 bg-[#2D452B] hover:bg-[#223520] disabled:opacity-60 rounded-xl text-xs font-semibold text-white transition shadow-lg cursor-pointer"
+            className="h-9 flex items-center gap-2 px-4 bg-[#194528] hover:bg-[#12331D] disabled:opacity-60 rounded-full text-xs font-semibold text-white transition shadow-lg cursor-pointer"
           >
             {isSaving && <RefreshCw size={14} className="animate-spin" />}
             <span>{isSaving ? "Menyimpan..." : "Simpan Perubahan"}</span>
           </button>
         </div>
 
-        {/* TOP NAVBAR HEADER (SERAGAM DENGAN MANAJEMEN KASIR & STOK) */}
-        <header className="bg-white rounded-2xl px-6 py-4 shadow-sm border border-neutral-200 flex flex-wrap items-center justify-between gap-4">
-          {/* Brand */}
-          <div className="flex items-center gap-3">
-            <Image
-              src="/logo.png"
-              alt="Logo PrekDuaDara"
-              width={40}
-              height={40}
-              className="w-10 h-10 rounded-full object-cover border border-neutral-200 shadow-xs shrink-0"
-            />
-            <div>
-              <div className="font-display font-bold text-lg text-[#EA8E18] tracking-tight leading-tight">
-                PrekDuaDara
-              </div>
-              <div className="text-xs text-neutral-800 font-medium leading-tight mt-0.5">
-                Pengaturan &amp; Konfigurasi Gerai
-              </div>
-            </div>
-          </div>
-
-          {/* Right Controls: Online Sync & Admin Owner Profile */}
-          <div className="print:hidden flex items-center gap-3 flex-wrap sm:flex-nowrap shrink-0">
-            {/* Online Sync Pill */}
-            <div className="h-9 flex items-center gap-2 px-3.5 bg-[#E8F8F0] border border-[#A7F3D0] text-[#047857] text-xs font-semibold rounded-full shrink-0 whitespace-nowrap">
-              <span className="w-2 h-2 rounded-full bg-[#10B981] animate-pulse shrink-0"></span>
-              <span>ONLINE SYNC</span>
-            </div>
-
-            {/* User Profile: Admin / Owner */}
-            <div className="flex items-center gap-2.5 pl-3 border-l border-neutral-200 shrink-0">
-              <div className="text-right">
-                <div className="text-xs font-semibold text-black leading-tight whitespace-nowrap">
-                  Admin
-                </div>
-                <div className="text-[11px] text-[#EA8E18] font-medium leading-tight mt-0.5 whitespace-nowrap">
-                  Owner
-                </div>
-              </div>
-              <div className="w-9 h-9 rounded-full bg-gradient-to-tr from-[#EA8E18] to-[#FBBF24] text-white font-semibold text-xs flex items-center justify-center shadow-xs shrink-0">
-                <User size={16} />
-              </div>
-            </div>
-          </div>
-        </header>
-
-        {/* PAGE HEADER & ACTION BUTTONS */}
-        <section className="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-neutral-200 flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
-          <h2 className="font-display text-base sm:text-lg font-bold text-black tracking-tight">
-            Pengaturan &amp; Konfigurasi Toko
-          </h2>
-
-          <div className="flex flex-wrap items-center gap-3 shrink-0 self-end lg:self-center">
-            {/* Indikator Status Simpan */}
+        {/* TOP EDITORIAL HEADER BAR (SERAGAM DENGAN RINGKASAN) */}
+        <header className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-3 flex-wrap">
+            <h1 className="font-display text-2xl sm:text-[1.85rem] xl:text-[2.1rem] font-bold text-[#143020] tracking-tight leading-tight">
+              Pengaturan &amp; Konfigurasi Toko
+            </h1>
             {hasUnsavedChanges ? (
-              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-50 border border-amber-300 text-amber-800 text-xs font-semibold whitespace-nowrap">
-                <Clock size={13} className="shrink-0" />
-                <span>Ada Perubahan Belum Disimpan</span>
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FBEBD7] border border-[#F0D4B0] text-[#B86A14] text-[11px] font-semibold whitespace-nowrap">
+                <Clock size={12} className="shrink-0" />
+                <span>Belum Disimpan</span>
               </span>
             ) : (
-              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-semibold whitespace-nowrap">
-                <CheckCircle2 size={13} className="shrink-0" />
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#E6F4EC] border border-[#B2DEC2] text-[#14532D] text-[11px] font-semibold whitespace-nowrap">
+                <CheckCircle2 size={12} className="shrink-0" />
                 <span>Tersimpan</span>
               </span>
             )}
+          </div>
 
+          {/* Right Controls: Reset, Simpan, Online Sync & Admin Owner Profile */}
+          <div className="print:hidden flex items-center gap-2.5 flex-wrap shrink-0">
             <button
               type="button"
               onClick={() => setShowResetModal(true)}
-              className="px-4 py-2.5 bg-white border border-neutral-400 hover:bg-gray-50 rounded-xl text-xs font-semibold text-black hover:text-black transition shadow-2xs cursor-pointer"
+              className="h-9 px-4 bg-[#FEFCF8] border border-[#1E4A2D] hover:bg-[#ECF5EE] rounded-full text-xs font-semibold text-[#143020] transition cursor-pointer whitespace-nowrap"
             >
               Reset ke Data Terakhir
             </button>
@@ -687,26 +645,47 @@ export default function PengaturanTokoPage() {
               type="button"
               onClick={handleSave}
               disabled={isSaving}
-              className="flex items-center gap-2 px-4 py-2.5 bg-[#2D452B] hover:bg-[#223520] disabled:opacity-60 rounded-xl text-xs font-semibold text-white transition shadow-xs cursor-pointer"
+              className="h-9 flex items-center gap-1.5 px-4 bg-[#194528] hover:bg-[#12331D] disabled:opacity-60 rounded-full text-xs font-semibold text-white transition shadow-2xs cursor-pointer whitespace-nowrap"
             >
-              {isSaving && <RefreshCw size={14} className="animate-spin" />}
+              {isSaving && <RefreshCw size={13} className="animate-spin" />}
               <span>{isSaving ? "Menyimpan..." : "Simpan Perubahan"}</span>
             </button>
+
+            {/* Online Sync Pill */}
+            <div className="h-9 flex items-center gap-2 px-3.5 bg-[#E6F4EC] border border-[#B2DEC2] text-[#14532D] text-[11px] font-semibold tracking-wide rounded-full shrink-0 whitespace-nowrap">
+              <span className="w-2 h-2 rounded-full bg-[#16A34A] animate-pulse shrink-0" />
+              <span>ONLINE SYNC</span>
+            </div>
+
+            {/* User Profile: Admin / Owner */}
+            <div className="flex items-center gap-2.5 pl-2 shrink-0">
+              <div className="text-right">
+                <div className="text-xs font-bold text-[#143020] leading-tight whitespace-nowrap">
+                  {user?.name || "Admin"}
+                </div>
+                <div className="text-[11px] text-[#C87B28] font-medium leading-tight mt-0.5 whitespace-nowrap">
+                  {user?.role || "Owner"}
+                </div>
+              </div>
+              <div className="w-9 h-9 rounded-full bg-[#EE9B2B] text-white font-semibold text-xs flex items-center justify-center shadow-2xs shrink-0">
+                <User size={16} strokeWidth={2} />
+              </div>
+            </div>
           </div>
-        </section>
+        </header>
 
         {/* A. Profil Gerai & Identitas Restoran */}
-        <section className="bg-white rounded-2xl p-6 shadow-sm border border-neutral-200">
-          <div className="flex flex-wrap justify-between items-center gap-3 mb-6 pb-4 border-b border-neutral-200">
+        <section className="bg-[#FEFCF8] rounded-2xl p-6 shadow-[0_1px_2px_rgba(20,48,32,0.03)] border border-[#E6DFD2]">
+          <div className="flex flex-wrap justify-between items-center gap-3 mb-6 pb-4 border-b border-[#EDE7DA]">
             <div className="flex items-center gap-3.5">
-              <span className="w-8 h-8 rounded-xl bg-amber-100 border border-amber-300 text-black font-display font-bold text-sm flex items-center justify-center shrink-0">
+              <span className="w-8 h-8 rounded-xl bg-[#FBEBD7] border border-[#F0D4B0] text-[#B86A14] font-display font-bold text-sm flex items-center justify-center shrink-0">
                 A
               </span>
-              <h3 className="font-display font-bold text-sm text-black">
+              <h3 className="font-display font-bold text-base text-[#143020]">
                 Profil Gerai &amp; Identitas Restoran
               </h3>
             </div>
-            <span className="font-mono text-xs font-bold text-neutral-950 bg-gray-100 px-3.5 py-1.5 rounded-lg border border-neutral-200">
+            <span className="font-mono text-xs font-bold text-[#143020] bg-[#F4EFE4] px-3.5 py-1.5 rounded-lg border border-[#E6DFD2]">
               ID: {currentConfig.outletId}
             </span>
           </div>
@@ -832,17 +811,17 @@ export default function PengaturanTokoPage() {
         </section>
 
         {/* B. Jam Buka & Jadwal Operasional */}
-        <section className="bg-white rounded-2xl p-6 shadow-sm border border-neutral-200">
-          <div className="flex flex-wrap justify-between items-center gap-3 mb-6 pb-4 border-b border-neutral-200">
+        <section className="bg-[#FEFCF8] rounded-2xl p-6 shadow-[0_1px_2px_rgba(20,48,32,0.03)] border border-[#E6DFD2]">
+          <div className="flex flex-wrap justify-between items-center gap-3 mb-6 pb-4 border-b border-[#EDE7DA]">
             <div className="flex items-center gap-3.5">
-              <span className="w-8 h-8 rounded-xl bg-amber-100 border border-amber-300 text-black font-display font-bold text-sm flex items-center justify-center shrink-0">
+              <span className="w-8 h-8 rounded-xl bg-[#FBEBD7] border border-[#F0D4B0] text-[#B86A14] font-display font-bold text-sm flex items-center justify-center shrink-0">
                 B
               </span>
-              <h3 className="font-display font-bold text-sm text-black">
+              <h3 className="font-display font-bold text-base text-[#143020]">
                 Jam Buka &amp; Jadwal Operasional
               </h3>
             </div>
-            <span className="text-xs font-semibold text-emerald-800 bg-emerald-50 px-3.5 py-1.5 rounded-lg border border-emerald-200">
+            <span className="text-xs font-semibold text-[#14532D] bg-[#E6F4EC] px-3.5 py-1.5 rounded-full border border-[#B2DEC2]">
               7 Hari Buka
             </span>
           </div>
@@ -979,13 +958,13 @@ export default function PengaturanTokoPage() {
         </section>
 
         {/* C. Finansial, Pajak PB1 & Biaya Pembungkusan */}
-        <section className="bg-white rounded-2xl p-6 shadow-sm border border-neutral-200">
-          <div className="flex justify-between items-center mb-6 pb-4 border-b border-neutral-200">
+        <section className="bg-[#FEFCF8] rounded-2xl p-6 shadow-[0_1px_2px_rgba(20,48,32,0.03)] border border-[#E6DFD2]">
+          <div className="flex justify-between items-center mb-6 pb-4 border-b border-[#EDE7DA]">
             <div className="flex items-center gap-3.5">
-              <span className="w-8 h-8 rounded-xl bg-amber-100 border border-amber-300 text-black font-display font-bold text-sm flex items-center justify-center shrink-0">
+              <span className="w-8 h-8 rounded-xl bg-[#FBEBD7] border border-[#F0D4B0] text-[#B86A14] font-display font-bold text-sm flex items-center justify-center shrink-0">
                 C
               </span>
-              <h3 className="font-display font-bold text-sm text-black">
+              <h3 className="font-display font-bold text-base text-[#143020]">
                 Finansial, Pajak PB1 &amp; Biaya Pembungkusan
               </h3>
             </div>
@@ -1125,17 +1104,17 @@ export default function PengaturanTokoPage() {
         </section>
 
         {/* D. Template Struk Kasir & Thermal Printer */}
-        <section className="bg-white rounded-2xl p-6 shadow-sm border border-neutral-200">
-          <div className="flex flex-wrap justify-between items-center gap-3 mb-6 pb-4 border-b border-neutral-200">
+        <section className="bg-[#FEFCF8] rounded-2xl p-6 shadow-[0_1px_2px_rgba(20,48,32,0.03)] border border-[#E6DFD2]">
+          <div className="flex flex-wrap justify-between items-center gap-3 mb-6 pb-4 border-b border-[#EDE7DA]">
             <div className="flex items-center gap-3.5">
-              <span className="w-8 h-8 rounded-xl bg-amber-100 border border-amber-300 text-black font-display font-bold text-sm flex items-center justify-center shrink-0">
+              <span className="w-8 h-8 rounded-xl bg-[#FBEBD7] border border-[#F0D4B0] text-[#B86A14] font-display font-bold text-sm flex items-center justify-center shrink-0">
                 D
               </span>
-              <h3 className="font-display font-bold text-sm text-black">
+              <h3 className="font-display font-bold text-base text-[#143020]">
                 Template Struk Kasir &amp; Thermal Printer
               </h3>
             </div>
-            <span className="text-xs font-semibold text-black bg-gray-100 px-3.5 py-1.5 rounded-lg border border-neutral-200">
+            <span className="text-xs font-semibold text-[#143020] bg-[#F4EFE4] px-3.5 py-1.5 rounded-full border border-[#E6DFD2]">
               Lebar Kertas: 80mm
             </span>
           </div>
@@ -1457,21 +1436,21 @@ export default function PengaturanTokoPage() {
         </section>
 
         {/* E. Metode Pembayaran & Integrasi EDC/QRIS */}
-        <section className="bg-white rounded-2xl p-6 shadow-sm border border-neutral-200">
-          <div className="flex flex-wrap justify-between items-center gap-3 mb-6 pb-4 border-b border-neutral-200">
+        <section className="bg-[#FEFCF8] rounded-2xl p-6 shadow-[0_1px_2px_rgba(20,48,32,0.03)] border border-[#E6DFD2]">
+          <div className="flex flex-wrap justify-between items-center gap-3 mb-6 pb-4 border-b border-[#EDE7DA]">
             <div className="flex items-center gap-3.5">
-              <span className="w-8 h-8 rounded-xl bg-amber-100 border border-amber-300 text-black font-display font-bold text-sm flex items-center justify-center shrink-0">
+              <span className="w-8 h-8 rounded-xl bg-[#FBEBD7] border border-[#F0D4B0] text-[#B86A14] font-display font-bold text-sm flex items-center justify-center shrink-0">
                 E
               </span>
-              <h3 className="font-display font-bold text-sm text-black">
+              <h3 className="font-display font-bold text-base text-[#143020]">
                 Metode Pembayaran &amp; Integrasi EDC/QRIS
               </h3>
             </div>
             <span
-              className={`text-xs font-semibold px-3.5 py-1.5 rounded-lg border ${
+              className={`text-xs font-semibold px-3.5 py-1.5 rounded-full border ${
                 activeChannelCount === 4
-                  ? "text-emerald-800 bg-emerald-50 border-emerald-200"
-                  : "text-amber-800 bg-amber-50 border-amber-300"
+                  ? "text-[#14532D] bg-[#E6F4EC] border-[#B2DEC2]"
+                  : "text-[#B86A14] bg-[#FBEBD7] border-[#F0D4B0]"
               }`}
             >
               {activeChannelCount === 4
@@ -1609,13 +1588,13 @@ export default function PengaturanTokoPage() {
         </section>
 
         {/* F. Perangkat Keras Kasir & Tata Letak Meja */}
-        <section className="bg-white rounded-2xl p-6 shadow-sm border border-neutral-200">
-          <div className="flex flex-wrap justify-between items-center gap-3 mb-6 pb-4 border-b border-neutral-200">
+        <section className="bg-[#FEFCF8] rounded-2xl p-6 shadow-[0_1px_2px_rgba(20,48,32,0.03)] border border-[#E6DFD2]">
+          <div className="flex flex-wrap justify-between items-center gap-3 mb-6 pb-4 border-b border-[#EDE7DA]">
             <div className="flex items-center gap-3.5">
-              <span className="w-8 h-8 rounded-xl bg-amber-100 border border-amber-300 text-black font-display font-bold text-sm flex items-center justify-center shrink-0">
+              <span className="w-8 h-8 rounded-xl bg-[#FBEBD7] border border-[#F0D4B0] text-[#B86A14] font-display font-bold text-sm flex items-center justify-center shrink-0">
                 F
               </span>
-              <h3 className="font-display font-bold text-sm text-black">
+              <h3 className="font-display font-bold text-base text-[#143020]">
                 Perangkat Keras Kasir &amp; Tata Letak Meja
               </h3>
             </div>
@@ -1623,7 +1602,7 @@ export default function PengaturanTokoPage() {
               type="button"
               onClick={handleRescanDevices}
               disabled={isScanningDevices}
-              className="text-xs font-semibold text-black hover:text-black bg-gray-50 hover:bg-gray-100 disabled:opacity-60 border border-neutral-400 px-4 py-2 rounded-xl flex items-center gap-2 transition cursor-pointer"
+              className="text-xs font-semibold text-[#143020] bg-[#FEFCF8] hover:bg-[#ECF5EE] disabled:opacity-60 border border-[#1E4A2D] px-4 py-2 rounded-full flex items-center gap-2 transition cursor-pointer"
             >
               {isScanningDevices && (
                 <RefreshCw size={13} className="animate-spin text-[#EA8E18]" />
@@ -1703,9 +1682,9 @@ export default function PengaturanTokoPage() {
         </section>
 
         {/* BOTTOM SAVE BAR */}
-        <section className="bg-white rounded-2xl p-5 sm:p-6 shadow-sm border border-neutral-200 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-          <div className="flex items-center gap-3 text-xs font-semibold text-neutral-950">
-            <Info size={16} className="text-[#2D452B] shrink-0" />
+        <section className="bg-[#FEFCF8] rounded-2xl p-5 sm:p-6 shadow-[0_1px_2px_rgba(20,48,32,0.03)] border border-[#E6DFD2] flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+          <div className="flex items-center gap-3 text-xs font-semibold text-[#143020]">
+            <Info size={16} className="text-[#194528] shrink-0" />
             <span>
               Simpan perubahan agar langsung diterapkan ke kasir.
             </span>
@@ -1713,12 +1692,12 @@ export default function PengaturanTokoPage() {
 
           <div className="flex items-center gap-3 self-end sm:self-center">
             {hasUnsavedChanges ? (
-              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-50 border border-amber-300 text-amber-800 text-xs font-semibold whitespace-nowrap">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#FBEBD7] border border-[#F0D4B0] text-[#B86A14] text-xs font-semibold whitespace-nowrap">
                 <Clock size={13} className="shrink-0" />
                 <span>Ada Perubahan Belum Disimpan</span>
               </span>
             ) : (
-              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-semibold whitespace-nowrap">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#E6F4EC] border border-[#B2DEC2] text-[#14532D] text-xs font-semibold whitespace-nowrap">
                 <CheckCircle2 size={13} className="shrink-0" />
                 <span>Tersimpan</span>
               </span>
@@ -1728,7 +1707,7 @@ export default function PengaturanTokoPage() {
               type="button"
               onClick={handleSave}
               disabled={isSaving}
-              className="flex items-center gap-2 text-xs font-semibold text-white bg-[#2D452B] hover:bg-[#223520] disabled:opacity-60 px-5 py-2.5 rounded-xl transition cursor-pointer shadow-xs"
+              className="flex items-center gap-2 text-xs font-semibold text-white bg-[#194528] hover:bg-[#12331D] disabled:opacity-60 px-5 py-2.5 rounded-full transition cursor-pointer shadow-2xs"
             >
               {isSaving && <RefreshCw size={15} className="animate-spin" />}
               <span>{isSaving ? "Menyimpan..." : "Simpan Konfigurasi Lengkap"}</span>
@@ -1737,8 +1716,8 @@ export default function PengaturanTokoPage() {
         </section>
 
         {/* FOOTER SYSTEM */}
-        <footer className="pt-3 pb-4 border-t border-neutral-200 flex items-center justify-between text-xs text-neutral-700 font-medium">
-          <span className="font-display font-bold text-[#EA8E18]">
+        <footer className="pt-2 pb-2 border-t border-[#E6DFD2] flex items-center justify-between text-xs text-[#6B726A] font-medium">
+          <span className="font-display font-bold text-[#DF7B17]">
             PrekDuaDara
           </span>
           <span>&copy; 2026 PrekDuaDara. All rights reserved.</span>

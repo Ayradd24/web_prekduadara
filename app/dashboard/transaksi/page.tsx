@@ -1,10 +1,12 @@
 "use client";
 
 import React, { useState, useMemo, useRef, useEffect } from "react";
-import Image from "next/image";
 import Sidebar from "@/components/Sidebar";
+import { useAuth } from "@/context/AuthContext";
 import { useTransactions, Transaction } from "@/context/TransactionContext";
+import { API_BASE_URL, getAuthHeaders } from "@/lib/api";
 import {
+  Calendar,
   CheckCircle2,
   ChevronDown,
   Eye,
@@ -12,6 +14,7 @@ import {
   Printer,
   RefreshCw,
   RotateCcw,
+  Search,
   User,
   X,
 } from "lucide-react";
@@ -406,6 +409,7 @@ const formatTargetRupiah = (val: number): string => {
 };
 
 export default function TransaksiPage() {
+  const { user } = useAuth();
   // Tetap pertahankan state & context transaksi sesuai aturan .cursorrules
   const {
     transactions,
@@ -561,14 +565,45 @@ export default function TransaksiPage() {
     );
   }, [displayedTransactions]);
 
+  const [registeredCashiers, setRegisteredCashiers] = useState<string[]>([]);
+
+  useEffect(() => {
+    let active = true;
+    const loadCashiers = async () => {
+      try {
+        const res = await fetch(`${API_BASE_URL}/api/cashiers`, {
+          cache: "no-store",
+          headers: getAuthHeaders(),
+        });
+        const json = await res.json();
+        if (active && res.ok && json.success && Array.isArray(json.data)) {
+          const names = (json.data as Array<{ name?: string }>)
+            .map((row) => String(row.name || "").trim())
+            .filter(Boolean);
+          setRegisteredCashiers(names);
+        }
+      } catch {
+        // fallback ke riwayat transaksi
+      }
+    };
+    void loadCashiers();
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const cashierOptions = useMemo(() => {
-    const unique = new Set<string>();
-    transactions.forEach((tx) => {
-      const name = tx.cashier?.trim();
-      if (name) unique.add(name);
-    });
-    return Array.from(unique).sort((a, b) => a.localeCompare(b, "id-ID"));
-  }, [transactions]);
+    const seen = new Map<string, string>();
+    const addName = (raw?: string) => {
+      const clean = raw?.trim();
+      if (!clean) return;
+      const key = clean.toLowerCase();
+      if (!seen.has(key)) seen.set(key, clean);
+    };
+    registeredCashiers.forEach(addName);
+    transactions.forEach((tx) => addName(tx.cashier));
+    return Array.from(seen.values());
+  }, [registeredCashiers, transactions]);
 
   const handleResetAllFilters = () => {
     resetFilters();
@@ -1236,10 +1271,10 @@ export default function TransaksiPage() {
       : null;
 
   return (
-    <div className="min-h-screen bg-[#FAF6E9] print:bg-white flex p-4 sm:p-6 print:p-0 gap-6 font-sans items-start text-black">
+    <div className="min-h-screen bg-[#FAF6EC] print:bg-white flex font-sans items-stretch text-[#143020]">
       {/* Notifikasi Toast Modern (Pojok Kanan Bawah) */}
       {toastMessage && (
-        <div className="print:hidden fixed bottom-6 right-6 z-50 bg-[#2D452B] text-white border border-[#415C3E] px-4 py-3 rounded-xl shadow-xl flex items-center gap-3 text-xs sm:text-sm font-bold transition-all">
+        <div className="print:hidden fixed bottom-6 right-6 z-50 bg-[#102B1B] text-[#F4EFE4] border border-[#285038] px-4 py-3 rounded-xl shadow-xl flex items-center gap-3 text-xs sm:text-sm font-semibold transition-all">
           <span className="w-6 h-6 rounded-full bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center text-emerald-300 shrink-0">
             <CheckCircle2 size={15} />
           </span>
@@ -1435,48 +1470,49 @@ export default function TransaksiPage() {
       </div>
 
       {/* 2. KONTEN UTAMA ANALITIK TRANSAKSI & PENJUALAN */}
-      <main className="flex-1 flex flex-col gap-5 overflow-x-hidden print:overflow-visible max-w-full">
-        {/* KARTU 1: TOP HEADER BAR (SERAGAM DENGAN SELURUH HALAMAN DASHBOARD) */}
-        <header className="bg-white rounded-2xl px-6 py-4 shadow-sm border border-neutral-200 flex flex-wrap items-center justify-between gap-4">
-          {/* Brand Title */}
-          <div className="flex items-center gap-3">
-            <Image
-              src="/logo.png"
-              alt="Logo PrekDuaDara"
-              width={40}
-              height={40}
-              className="w-10 h-10 rounded-full object-cover border border-neutral-200 shadow-xs shrink-0"
-            />
-            <div>
-              <div className="font-display font-bold text-lg text-[#EA8E18] tracking-tight leading-tight">
-                PrekDuaDara
-              </div>
-              <div className="text-xs text-neutral-800 font-medium leading-tight mt-0.5">
-                Analitik Transaksi &amp; Penjualan Restoran
-              </div>
-            </div>
-          </div>
+      <main className="flex-1 flex flex-col gap-5 px-5 sm:px-8 lg:px-10 py-6 sm:py-7 print:p-0 overflow-x-hidden print:overflow-visible max-w-full">
+        {/* TOP EDITORIAL HEADER BAR (SERAGAM DENGAN RINGKASAN) */}
+        <header className="flex flex-wrap items-center justify-between gap-4">
+          <h1 className="font-display text-2xl sm:text-[1.85rem] xl:text-[2.1rem] font-bold text-[#143020] tracking-tight leading-tight">
+            Analitik Transaksi &amp; Penjualan
+          </h1>
 
-          {/* Right Controls: Online Sync & Admin Owner Profile */}
-          <div className="print:hidden flex items-center gap-3 flex-wrap sm:flex-nowrap shrink-0">
+          {/* Right Controls: Excel, Export PDF, Online Sync, Admin Owner Profile */}
+          <div className="print:hidden flex items-center gap-2.5 flex-wrap shrink-0">
+            <button
+              type="button"
+              onClick={handleExportExcel}
+              className="h-9 px-4 rounded-full border border-[#1E4A2D] bg-[#FEFCF8] hover:bg-[#ECF5EE] text-[#143020] text-xs font-semibold cursor-pointer transition whitespace-nowrap shrink-0"
+            >
+              Excel
+            </button>
+
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="h-9 px-4 rounded-full bg-[#194528] hover:bg-[#12331D] text-white text-xs font-semibold shadow-2xs cursor-pointer transition whitespace-nowrap shrink-0"
+            >
+              Export PDF
+            </button>
+
             {/* Online Sync Pill */}
-            <div className="h-9 flex items-center gap-2 px-3.5 bg-[#E8F8F0] border border-[#A7F3D0] text-[#047857] text-xs font-semibold rounded-full shrink-0 whitespace-nowrap">
-              <span className="w-2 h-2 rounded-full bg-[#10B981] animate-pulse shrink-0"></span>
+            <div className="h-9 flex items-center gap-2 px-3.5 bg-[#E6F4EC] border border-[#B2DEC2] text-[#14532D] text-[11px] font-semibold tracking-wide rounded-full shrink-0 whitespace-nowrap">
+              <span className="w-2 h-2 rounded-full bg-[#16A34A] animate-pulse shrink-0" />
               <span>ONLINE SYNC</span>
             </div>
 
             {/* User Profile: Admin / Owner */}
-            <div className="flex items-center gap-2.5 pl-3 border-l border-neutral-200 shrink-0">
+            <div className="flex items-center gap-2.5 pl-2.5 shrink-0">
               <div className="text-right">
-                <div className="text-xs font-semibold text-black leading-tight whitespace-nowrap">
-                  Admin
+                <div className="text-xs font-bold text-[#143020] leading-tight whitespace-nowrap">
+                  {user?.name || "Admin"}
                 </div>
-                <div className="text-[11px] text-[#EA8E18] font-medium leading-tight mt-0.5 whitespace-nowrap">
-                  Owner
+                <div className="text-[11px] text-[#C87B28] font-medium leading-tight mt-0.5 whitespace-nowrap">
+                  {user?.role || "Owner"}
                 </div>
               </div>
-              <div className="w-9 h-9 rounded-full bg-gradient-to-tr from-[#EA8E18] to-[#FBBF24] text-white font-semibold text-xs flex items-center justify-center shadow-xs shrink-0">
-                <User size={16} />
+              <div className="w-9 h-9 rounded-full bg-[#EE9B2B] text-white font-semibold text-xs flex items-center justify-center shadow-2xs shrink-0">
+                <User size={16} strokeWidth={2} />
               </div>
             </div>
           </div>
@@ -1493,22 +1529,22 @@ export default function TransaksiPage() {
           </div>
         </header>
 
-        {/* KARTU 2: BARIS FILTER PERIODE & EKSPOR (TERPISAH DARI HEADER) */}
-        <section className="print:hidden bg-white rounded-2xl px-6 py-4 shadow-sm border border-neutral-200 flex flex-col">
-          {/* Baris Atas: Tab Filter Periode (Kiri) & Tombol Aksi Paten (Kanan) */}
-          <div className="flex flex-wrap items-center justify-between gap-4 w-full">
+        {/* BARIS FILTER PERIODE & SYNC POS */}
+        <section className="print:hidden bg-[#FEFCF8] rounded-2xl px-4 sm:px-5 py-3.5 shadow-[0_1px_2px_rgba(20,48,32,0.03)] border border-[#E6DFD2] flex flex-col">
+          {/* Baris Atas: Tab Filter Periode (Kiri) & Tombol Sync POS (Kanan) */}
+          <div className="flex flex-wrap items-center justify-between gap-3 w-full">
             {/* Period Switcher Tabs */}
-            <div className="flex items-center bg-gray-100 p-1 rounded-xl border border-neutral-200 text-xs">
+            <div className="flex items-center flex-wrap bg-[#F4EFE4] p-1 rounded-xl border border-[#E6DFD2] text-xs gap-1">
               {["Hari Ini", "7 Hari", "Bulan Ini", "Kuartal"].map(
                 (period) => (
                   <button
                     key={period}
                     type="button"
                     onClick={() => handleSelectPeriod(period)}
-                    className={`px-3 py-1.5 rounded-lg transition cursor-pointer ${
+                    className={`px-3.5 py-1.5 rounded-lg transition cursor-pointer ${
                       selectedPeriod === period
-                        ? "bg-white text-black font-semibold shadow-xs"
-                        : "text-black font-medium hover:text-black"
+                        ? "bg-[#102B1B] text-[#F4EFE4] font-semibold shadow-2xs"
+                        : "text-[#2A3A2E] font-medium hover:text-[#143020] hover:bg-white/60"
                     }`}
                   >
                     {period}
@@ -1518,73 +1554,57 @@ export default function TransaksiPage() {
               <button
                 type="button"
                 onClick={() => handleSelectPeriod("Kustom")}
-                className={`px-3 py-1.5 rounded-lg transition cursor-pointer ${
+                className={`px-3.5 py-1.5 rounded-lg transition cursor-pointer ${
                   selectedPeriod === "Kustom"
-                    ? "bg-white text-black font-semibold shadow-xs"
-                    : "text-black font-medium hover:text-black"
+                    ? "bg-[#102B1B] text-[#F4EFE4] font-semibold shadow-2xs"
+                    : "text-[#2A3A2E] font-medium hover:text-[#143020] hover:bg-white/60"
                 }`}
               >
                 Kustom
               </button>
             </div>
 
-            {/* Sync POS + Excel + Export PDF (Selalu Paten di Kanan Atas) */}
+            {/* Sync POS (Kanan) */}
             <div className="flex items-center gap-2.5 shrink-0 ml-auto">
               <button
                 type="button"
                 onClick={handleSyncPos}
-                className="flex items-center gap-1.5 px-3.5 py-1.5 bg-emerald-50 hover:bg-emerald-100/80 border border-emerald-300 text-emerald-800 rounded-xl text-xs font-semibold transition cursor-pointer whitespace-nowrap"
+                className="flex items-center gap-1.5 px-3.5 py-1.5 bg-[#E6F4EC] hover:bg-[#D5ECDF] border border-[#B2DEC2] text-[#14532D] rounded-full text-xs font-semibold transition cursor-pointer whitespace-nowrap"
                 title="Klik untuk sinkronisasi manual dengan mesin kasir POS"
               >
                 {isSyncing && (
-                  <RefreshCw size={13} className="text-emerald-600 animate-spin" />
+                  <RefreshCw size={13} className="text-[#16A34A] animate-spin" />
                 )}
                 <span>{isSyncing ? "Syncing POS..." : "Sync POS: Live"}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={handleExportExcel}
-                className="px-3.5 py-1.5 bg-white border border-neutral-400 hover:bg-gray-50 text-black rounded-xl text-xs font-semibold transition cursor-pointer whitespace-nowrap"
-              >
-                Excel
-              </button>
-
-              <button
-                type="button"
-                onClick={() => window.print()}
-                className="px-4 py-1.5 bg-[#D92D20] hover:bg-[#B91C1C] text-white rounded-xl text-xs font-semibold shadow-xs transition cursor-pointer whitespace-nowrap"
-              >
-                Export PDF
               </button>
             </div>
           </div>
 
           {/* Baris Bawah: Custom Date Range Picker (Muncul Hanya Saat Tab Kustom Aktif) */}
           {selectedPeriod === "Kustom" && (
-            <div className="mt-3.5 pt-3.5 border-t border-neutral-200 flex flex-wrap items-center gap-3">
-              <div className="flex flex-wrap items-center gap-2 bg-amber-50/70 border border-amber-200 px-3 py-1.5 rounded-xl text-xs">
-                <span className="font-semibold text-neutral-950">Rentang:</span>
+            <div className="mt-3 pt-3 border-t border-[#EDE7DA] flex flex-wrap items-center gap-3">
+              <div className="flex flex-wrap items-center gap-2 bg-[#FAF5E9] border border-[#E6DFD2] px-3 py-1.5 rounded-xl text-xs">
+                <span className="font-semibold text-[#143020]">Rentang:</span>
                 <input
                   type="date"
                   value={customStartDate}
                   max={customEndDate || todayStr}
                   onChange={(e) => setCustomStartDate(e.target.value)}
-                  className="bg-white border border-neutral-300 rounded-lg px-2.5 py-1 font-medium text-black focus:outline-none focus:border-[#EA8E18]"
+                  className="bg-[#FEFCF8] border border-[#E0D8C9] rounded-lg px-2.5 py-1 font-medium text-[#143020] focus:outline-none focus:border-[#DF7B17]"
                 />
-                <span className="text-neutral-800 font-medium">s/d</span>
+                <span className="text-[#5A635C] font-medium">s/d</span>
                 <input
                   type="date"
                   value={customEndDate}
                   min={customStartDate}
                   max={todayStr}
                   onChange={(e) => setCustomEndDate(e.target.value)}
-                  className="bg-white border border-neutral-300 rounded-lg px-2.5 py-1 font-medium text-black focus:outline-none focus:border-[#EA8E18]"
+                  className="bg-[#FEFCF8] border border-[#E0D8C9] rounded-lg px-2.5 py-1 font-medium text-[#143020] focus:outline-none focus:border-[#DF7B17]"
                 />
                 <button
                   type="button"
                   onClick={handleApplyCustomDate}
-                  className="px-3 py-1 bg-[#EA8E18] hover:bg-[#d67f12] text-white font-semibold rounded-lg transition cursor-pointer"
+                  className="px-3.5 py-1 bg-[#194528] hover:bg-[#12331D] text-white font-semibold rounded-lg transition cursor-pointer"
                 >
                   Terapkan
                 </button>
@@ -1596,54 +1616,54 @@ export default function TransaksiPage() {
         {/* 4 KPI SUMMARY CARDS (DINAMIS MENGIKUTI CABANG & PERIODE) */}
         <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
           {/* Card 1: TOTAL OMZET */}
-          <div className="bg-white rounded-2xl px-4 py-4.5 shadow-sm border border-neutral-200 flex flex-col justify-between print:break-inside-avoid">
+          <div className="bg-[#FEFCF8] rounded-2xl p-5 shadow-[0_1px_2px_rgba(20,48,32,0.03)] border border-[#E6DFD2] flex flex-col justify-between print:break-inside-avoid">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] font-semibold text-neutral-700 uppercase tracking-wider leading-tight">
+              <span className="text-[11px] font-bold text-[#1D3526] uppercase tracking-[0.06em] leading-tight">
                 {activeMetrics.omzetTitle}
               </span>
-              <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-300 text-xs font-semibold whitespace-nowrap shrink-0">
+              <span className="px-2 py-0.5 rounded-full bg-[#E6F4EC] text-[#14532D] border border-[#B2DEC2] text-[11px] font-semibold whitespace-nowrap shrink-0">
                 {activeMetrics.omzetGrowth}
               </span>
             </div>
 
-            <div className="my-2">
-              <h2 className="font-sans text-2xl font-extrabold text-black tracking-tight whitespace-nowrap tabular-nums">
+            <div className="my-2.5">
+              <h2 className="font-sans text-[1.7rem] font-extrabold text-[#DF7B17] tracking-tight leading-none whitespace-nowrap tabular-nums">
                 {activeMetrics.omzetValue}
               </h2>
             </div>
 
-            <div className="pt-2.5 border-t border-neutral-200 flex items-center justify-between gap-2 text-[11px] tracking-tight">
-              <span className="text-neutral-800 font-medium min-w-0 truncate">
+            <div className="pt-2.5 border-t border-[#EDE7DA] flex items-center justify-between gap-2 text-[11px] tracking-tight">
+              <span className="text-[#4A564D] font-medium min-w-0 truncate">
                 {activeMetrics.omzetTarget}
               </span>
-              <span className="font-semibold text-[#D97706] shrink-0 whitespace-nowrap">
+              <span className="font-semibold text-[#D67617] shrink-0 whitespace-nowrap">
                 {activeMetrics.omzetAchieved}
               </span>
             </div>
           </div>
 
           {/* Card 2: PORSI GEPREK TERJUAL */}
-          <div className="bg-white rounded-2xl px-4 py-4.5 shadow-sm border border-neutral-200 flex flex-col justify-between print:break-inside-avoid">
+          <div className="bg-[#FEFCF8] rounded-2xl p-5 shadow-[0_1px_2px_rgba(20,48,32,0.03)] border border-[#E6DFD2] flex flex-col justify-between print:break-inside-avoid">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] font-semibold text-neutral-700 uppercase tracking-wider leading-tight">
+              <span className="text-[11px] font-bold text-[#1D3526] uppercase tracking-[0.06em] leading-tight">
                 PORSI GEPREK TERJUAL
               </span>
-              <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-300 text-xs font-semibold whitespace-nowrap shrink-0">
+              <span className="px-2 py-0.5 rounded-full bg-[#E6F4EC] text-[#14532D] border border-[#B2DEC2] text-[11px] font-semibold whitespace-nowrap shrink-0">
                 {activeMetrics.porsiGrowth}
               </span>
             </div>
 
-            <div className="my-2 flex items-baseline gap-2">
-              <h2 className="font-sans text-2xl font-extrabold text-black tracking-tight whitespace-nowrap tabular-nums">
+            <div className="my-2.5 flex items-baseline gap-2">
+              <h2 className="font-sans text-[1.7rem] font-extrabold text-[#DF7B17] tracking-tight leading-none whitespace-nowrap tabular-nums">
                 {activeMetrics.porsiValue}
               </h2>
-              <span className="text-xs font-medium text-neutral-800 whitespace-nowrap">
+              <span className="text-xs font-medium text-[#4A564D] whitespace-nowrap">
                 Porsi Ayam
               </span>
             </div>
 
-            <div className="pt-2.5 border-t border-neutral-200 flex items-center justify-between gap-2 text-[11px] tracking-tight">
-              <span className="text-neutral-800 font-medium whitespace-nowrap shrink-0">
+            <div className="pt-2.5 border-t border-[#EDE7DA] flex items-center justify-between gap-2 text-[11px] tracking-tight">
+              <span className="text-[#4A564D] font-medium whitespace-nowrap shrink-0">
                 {activeMetrics.porsiAvg}
               </span>
               <span
@@ -1656,57 +1676,57 @@ export default function TransaksiPage() {
           </div>
 
           {/* Card 3: RATA-RATA ORDER (AOV) */}
-          <div className="bg-white rounded-2xl px-4 py-4.5 shadow-sm border border-neutral-200 flex flex-col justify-between print:break-inside-avoid">
+          <div className="bg-[#FEFCF8] rounded-2xl p-5 shadow-[0_1px_2px_rgba(20,48,32,0.03)] border border-[#E6DFD2] flex flex-col justify-between print:break-inside-avoid">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] font-semibold text-neutral-700 uppercase tracking-wider leading-tight">
+              <span className="text-[11px] font-bold text-[#1D3526] uppercase tracking-[0.06em] leading-tight">
                 RATA-RATA ORDER (AOV)
               </span>
-              <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-300 text-xs font-semibold whitespace-nowrap shrink-0">
+              <span className="px-2 py-0.5 rounded-full bg-[#E6F4EC] text-[#14532D] border border-[#B2DEC2] text-[11px] font-semibold whitespace-nowrap shrink-0">
                 {activeMetrics.aovGrowth}
               </span>
             </div>
 
-            <div className="my-2">
-              <h2 className="font-sans text-2xl font-extrabold text-black tracking-tight whitespace-nowrap tabular-nums">
+            <div className="my-2.5">
+              <h2 className="font-sans text-[1.7rem] font-extrabold text-[#DF7B17] tracking-tight leading-none whitespace-nowrap tabular-nums">
                 {activeMetrics.aovValue}
               </h2>
             </div>
 
-            <div className="pt-2.5 border-t border-neutral-200 flex items-center justify-between gap-2 text-[11px] tracking-tight">
-              <span className="text-neutral-800 font-medium whitespace-nowrap shrink-0">
+            <div className="pt-2.5 border-t border-[#EDE7DA] flex items-center justify-between gap-2 text-[11px] tracking-tight">
+              <span className="text-[#4A564D] font-medium whitespace-nowrap shrink-0">
                 Transaksi: {activeMetrics.totalTx}
               </span>
-              <span className="font-semibold text-black min-w-0 truncate">
+              <span className="font-semibold text-[#143020] min-w-0 truncate">
                 {branchProfile.addonRate}
               </span>
             </div>
           </div>
 
           {/* Card 4: JAM PENJUALAN PUNCAK */}
-          <div className="bg-white rounded-2xl px-4 py-4.5 shadow-sm border border-neutral-200 flex flex-col justify-between print:break-inside-avoid">
+          <div className="bg-[#FEFCF8] rounded-2xl p-5 shadow-[0_1px_2px_rgba(20,48,32,0.03)] border border-[#E6DFD2] flex flex-col justify-between print:break-inside-avoid">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] font-semibold text-neutral-700 uppercase tracking-wider leading-tight">
+              <span className="text-[11px] font-bold text-[#1D3526] uppercase tracking-[0.06em] leading-tight">
                 JAM PENJUALAN PUNCAK
               </span>
-              <span className="px-2 py-0.5 rounded-full bg-amber-50 text-[#B45309] border border-amber-300 text-xs font-semibold whitespace-nowrap shrink-0">
+              <span className="px-2 py-0.5 rounded-full bg-[#FBEBD7] text-[#B86A14] border border-[#F0D4B0] text-[11px] font-semibold whitespace-nowrap shrink-0">
                 Jam Sibuk
               </span>
             </div>
 
-            <div className="my-2 flex items-baseline gap-2">
-              <h2 className="font-sans text-2xl font-extrabold text-black tracking-tight whitespace-nowrap tabular-nums">
+            <div className="my-2.5 flex items-baseline gap-2">
+              <h2 className="font-sans text-[1.55rem] font-extrabold text-[#DF7B17] tracking-tight leading-none whitespace-nowrap tabular-nums">
                 {activeMetrics.rushHourLabel}
               </h2>
-              <span className="text-xs text-neutral-800 font-medium whitespace-nowrap">
+              <span className="text-xs text-[#4A564D] font-medium whitespace-nowrap">
                 {activeMetrics.rushHourTag}
               </span>
             </div>
 
-            <div className="pt-2.5 border-t border-neutral-200 flex items-center justify-between gap-2 text-[11px] tracking-tight">
-              <span className="text-neutral-800 font-medium whitespace-nowrap shrink-0">
+            <div className="pt-2.5 border-t border-[#EDE7DA] flex items-center justify-between gap-2 text-[11px] tracking-tight">
+              <span className="text-[#4A564D] font-medium whitespace-nowrap shrink-0">
                 Malam: {branchProfile.rushDinnerTime}
               </span>
-              <span className="font-semibold text-emerald-700 min-w-0 truncate">
+              <span className="font-semibold text-[#14532D] min-w-0 truncate">
                 {branchProfile.rushContribution}
               </span>
             </div>
@@ -1716,23 +1736,23 @@ export default function TransaksiPage() {
         {/* MIDDLE ROW 1: TREN PENJUALAN (LEFT 8 COLS) & KATEGORI MENU TERLARIS (RIGHT 4 COLS) */}
         <section className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
           {/* Left Card: Tren Penjualan & Fluktuasi Porsi */}
-          <div className="lg:col-span-8 bg-white rounded-2xl p-6 shadow-sm border border-neutral-200 flex flex-col justify-between print:break-inside-avoid">
+          <div className="lg:col-span-8 bg-[#FEFCF8] rounded-2xl p-6 shadow-[0_1px_2px_rgba(20,48,32,0.03)] border border-[#E6DFD2] flex flex-col justify-between print:break-inside-avoid">
             {/* Header */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
               <div className="flex items-center gap-2.5">
-                <span className="w-3 h-3 rounded-xs bg-[#F59E0B] shrink-0"></span>
-                <h3 className="font-display font-bold text-base text-black">
+                <span className="w-2.5 h-2.5 rounded-full bg-[#DF7B17] shrink-0" />
+                <h3 className="font-display font-bold text-base text-[#143020]">
                   Tren Penjualan &amp; Fluktuasi Porsi (09:00 - 22:00 WIB)
                 </h3>
               </div>
 
-              <div className="flex items-center gap-4 text-xs font-semibold text-neutral-950 shrink-0">
+              <div className="flex items-center gap-4 text-xs font-semibold text-[#2A3A2E] shrink-0">
                 <span className="flex items-center gap-2">
-                  <span className="w-3 h-3 rounded-full bg-[#F59E0B]"></span>
+                  <span className="w-3 h-3 rounded-full bg-[#F59E0B]" />
                   Omzet (Rp)
                 </span>
                 <span className="flex items-center gap-2">
-                  <span className="w-3 h-3 rounded-full bg-[#DC2626]"></span>
+                  <span className="w-3 h-3 rounded-full bg-[#DC2626]" />
                   Porsi Ayam
                 </span>
               </div>
@@ -2018,16 +2038,16 @@ export default function TransaksiPage() {
           </div>
 
           {/* Right Card: Kategori Menu Terlaris */}
-          <div className="lg:col-span-4 bg-white rounded-2xl p-6 shadow-sm border border-neutral-200 flex flex-col justify-between print:break-inside-avoid">
+          <div className="lg:col-span-4 bg-[#FEFCF8] rounded-2xl p-6 shadow-[0_1px_2px_rgba(20,48,32,0.03)] border border-[#E6DFD2] flex flex-col justify-between print:break-inside-avoid">
             {/* Header */}
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2.5">
-                <span className="w-3 h-3 rounded-xs bg-[#DC2626] shrink-0"></span>
-                <h3 className="font-display font-bold text-base text-black">
+                <span className="w-2.5 h-2.5 rounded-full bg-[#DC2626] shrink-0" />
+                <h3 className="font-display font-bold text-base text-[#143020]">
                   Kategori Menu Terlaris
                 </h3>
               </div>
-              <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-300 text-xs font-semibold whitespace-nowrap shrink-0">
+              <span className="px-2.5 py-0.5 rounded-full bg-[#E6F4EC] text-[#14532D] border border-[#B2DEC2] text-xs font-semibold whitespace-nowrap shrink-0">
                 {activeMetrics.periodBadge}
               </span>
             </div>
@@ -2156,12 +2176,12 @@ export default function TransaksiPage() {
         {/* MIDDLE ROW 2: KOMPARASI WEEKDAY VS WEEKEND (LEFT 5 COLS) & HEATMAP ORDER (RIGHT 7 COLS) */}
         <section className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
           {/* Left Card: Komparasi Penjualan Hari Kerja vs Weekend */}
-          <div className="lg:col-span-5 bg-white rounded-2xl p-6 shadow-sm border border-neutral-200 flex flex-col justify-between gap-5 print:break-inside-avoid">
+          <div className="lg:col-span-5 bg-[#FEFCF8] rounded-2xl p-6 shadow-[0_1px_2px_rgba(20,48,32,0.03)] border border-[#E6DFD2] flex flex-col justify-between gap-5 print:break-inside-avoid">
             <div className="flex items-center justify-between gap-2">
-              <h3 className="font-display font-bold text-base text-black">
+              <h3 className="font-display font-bold text-base text-[#143020]">
                 Komparasi Hari Kerja vs Weekend
               </h3>
-              <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-300 text-xs font-semibold whitespace-nowrap shrink-0">
+              <span className="px-2.5 py-0.5 rounded-full bg-[#E6F4EC] text-[#14532D] border border-[#B2DEC2] text-xs font-semibold whitespace-nowrap shrink-0">
                 {`Weekend +${comparisonData.weekendGrowthPct}%`}
               </span>
             </div>
@@ -2280,13 +2300,13 @@ export default function TransaksiPage() {
           </div>
 
           {/* Right Card: Heatmap Kepadatan Order */}
-          <div className="lg:col-span-7 bg-white rounded-2xl p-6 shadow-sm border border-neutral-200 flex flex-col justify-between print:break-inside-avoid">
+          <div className="lg:col-span-7 bg-[#FEFCF8] rounded-2xl p-6 shadow-[0_1px_2px_rgba(20,48,32,0.03)] border border-[#E6DFD2] flex flex-col justify-between print:break-inside-avoid">
             {/* Header */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
               <div>
                 <div className="flex items-center gap-2.5">
-                  <span className="w-3 h-3 rounded-xs bg-[#F59E0B] shrink-0"></span>
-                  <h3 className="font-display font-bold text-base text-black">
+                  <span className="w-2.5 h-2.5 rounded-full bg-[#DF7B17] shrink-0" />
+                  <h3 className="font-display font-bold text-base text-[#143020]">
                     Heatmap Kepadatan Order (Hari vs Jam)
                   </h3>
                 </div>
@@ -2402,31 +2422,34 @@ export default function TransaksiPage() {
         </section>
 
         {/* BOTTOM TABLE: RINCIAN TRANSAKSI PENJUALAN TERKINI (SINKRON DENGAN RINGKASAN) */}
-        <section className="bg-white rounded-2xl p-5 sm:p-6 print:p-3 border border-neutral-200 shadow-sm print:shadow-none flex flex-col gap-4 min-h-[430px] print:min-h-0">
+        <section className="bg-[#FEFCF8] rounded-2xl p-5 sm:p-6 print:p-3 border border-[#E6DFD2] shadow-[0_1px_2px_rgba(20,48,32,0.03)] print:shadow-none flex flex-col gap-4 min-h-[430px] print:min-h-0">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-1">
-            <div className="flex items-center gap-2.5">
-              <span className="w-3 h-3 rounded-full bg-emerald-600 shrink-0"></span>
-              <h3 className="font-display font-bold text-base sm:text-lg text-black">
-                Rincian Transaksi Penjualan Terkini
-              </h3>
-            </div>
-            <p className="text-xs text-neutral-700 font-semibold tabular-nums">
+            <h3 className="font-display font-bold text-lg text-[#143020] tracking-tight">
+              Rincian Transaksi Penjualan Terkini
+            </h3>
+            <p className="text-xs text-[#5A635C] font-semibold tabular-nums">
               {isLoading ? 0 : displayedTransactions.length} transaksi
             </p>
           </div>
 
           {/* Filter Bar */}
           <div className="print:hidden flex flex-wrap lg:flex-nowrap items-center gap-2.5 w-full">
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => {
-                setSearchQuery(e.target.value);
-                setCurrentPage(1);
-              }}
-              placeholder="Cari ID struk, kasir, atau nama menu..."
-              className="flex-1 min-w-[260px] border border-neutral-300 rounded-xl px-4 py-2.5 text-xs sm:text-sm font-medium text-black placeholder:text-neutral-400 focus:outline-none focus:border-emerald-600 bg-gray-50/50"
-            />
+            <div className="relative flex-1 min-w-[240px]">
+              <Search
+                size={15}
+                className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#8E877B]"
+              />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => {
+                  setSearchQuery(e.target.value);
+                  setCurrentPage(1);
+                }}
+                placeholder="Cari ID struk, kasir, atau nama menu..."
+                className="w-full border border-[#E0D8C9] rounded-xl pl-9 pr-4 py-2.5 text-xs sm:text-sm font-medium text-[#143020] placeholder:text-[#8E877B] focus:outline-none focus:border-[#DF7B17] bg-[#FAF6EC]/50 transition"
+              />
+            </div>
             <div className="relative inline-flex items-center shrink-0">
               <select
                 value={filterTerminal}
@@ -2434,7 +2457,11 @@ export default function TransaksiPage() {
                   setFilterTerminal(e.target.value);
                   setCurrentPage(1);
                 }}
-                className="appearance-none w-[150px] shrink-0 truncate bg-white border border-neutral-300 rounded-2xl pl-3.5 pr-7 py-2.5 text-xs font-bold text-black cursor-pointer focus:outline-none focus:border-emerald-600"
+                className={`appearance-none w-[142px] shrink-0 truncate bg-[#FEFCF8] border rounded-full pl-4 pr-8 py-2.5 text-xs font-semibold text-[#143020] cursor-pointer focus:outline-none focus:border-[#DF7B17] transition ${
+                  filterTerminal !== "Semua"
+                    ? "border-[#DF9132]"
+                    : "border-[#E0D8C9] hover:border-[#CBBFA9]"
+                }`}
               >
                 <option value="Semua">Semua Kasir</option>
                 {cashierOptions.map((name) => (
@@ -2445,7 +2472,7 @@ export default function TransaksiPage() {
               </select>
               <ChevronDown
                 size={14}
-                className="pointer-events-none absolute right-2.5 text-neutral-950"
+                className="pointer-events-none absolute right-3 text-[#4F5B51]"
               />
             </div>
             <div className="relative inline-flex items-center shrink-0">
@@ -2455,7 +2482,11 @@ export default function TransaksiPage() {
                   setFilterPayment(e.target.value);
                   setCurrentPage(1);
                 }}
-                className="appearance-none w-[160px] shrink-0 truncate bg-white border border-neutral-300 rounded-2xl pl-3.5 pr-7 py-2.5 text-xs font-bold text-black cursor-pointer focus:outline-none focus:border-emerald-600"
+                className={`appearance-none w-[174px] shrink-0 truncate bg-[#FEFCF8] border rounded-full pl-4 pr-8 py-2.5 text-xs font-semibold text-[#143020] cursor-pointer focus:outline-none focus:border-[#DF7B17] transition ${
+                  filterPayment !== "Semua"
+                    ? "border-[#DF9132]"
+                    : "border-[#E0D8C9] hover:border-[#CBBFA9]"
+                }`}
               >
                 <option value="Semua">Semua Pembayaran</option>
                 <option value="Tunai">Tunai (Cash)</option>
@@ -2463,7 +2494,7 @@ export default function TransaksiPage() {
               </select>
               <ChevronDown
                 size={14}
-                className="pointer-events-none absolute right-2.5 text-neutral-950"
+                className="pointer-events-none absolute right-3 text-[#4F5B51]"
               />
             </div>
             <div className="relative inline-flex items-center shrink-0">
@@ -2473,7 +2504,11 @@ export default function TransaksiPage() {
                   setFilterStatus(e.target.value);
                   setCurrentPage(1);
                 }}
-                className="appearance-none w-[160px] shrink-0 truncate bg-white border border-neutral-300 rounded-2xl pl-3.5 pr-7 py-2.5 text-xs font-bold text-black cursor-pointer focus:outline-none focus:border-emerald-600"
+                className={`appearance-none w-[142px] shrink-0 truncate bg-[#FEFCF8] border rounded-full pl-4 pr-8 py-2.5 text-xs font-semibold text-[#143020] cursor-pointer focus:outline-none focus:border-[#DF7B17] transition ${
+                  filterStatus !== "Semua"
+                    ? "border-[#DF9132]"
+                    : "border-[#E0D8C9] hover:border-[#CBBFA9]"
+                }`}
               >
                 <option value="Semua">Semua Status</option>
                 <option value="Berhasil">Berhasil</option>
@@ -2481,7 +2516,7 @@ export default function TransaksiPage() {
               </select>
               <ChevronDown
                 size={14}
-                className="pointer-events-none absolute right-2.5 text-neutral-950"
+                className="pointer-events-none absolute right-3 text-[#4F5B51]"
               />
             </div>
             <button
@@ -2489,9 +2524,9 @@ export default function TransaksiPage() {
               onClick={handleResetAllFilters}
               title="Reset Filter"
               aria-label="Reset Filter"
-              className="w-10 h-10 shrink-0 flex items-center justify-center rounded-2xl border border-neutral-300 bg-white hover:bg-gray-50 text-black transition cursor-pointer"
+              className="w-10 h-10 shrink-0 flex items-center justify-center rounded-xl border border-[#E0D8C9] bg-[#FEFCF8] hover:border-[#DF9132] hover:text-[#DF7B17] text-[#143020] transition cursor-pointer"
             >
-              <RotateCcw size={16} />
+              <RotateCcw size={15} />
             </button>
           </div>
 
@@ -2499,7 +2534,7 @@ export default function TransaksiPage() {
           <div className="overflow-x-auto print:overflow-visible flex-1">
             <table className="w-full min-w-full print:text-[9px] text-left border-collapse text-xs">
               <thead>
-                <tr className="border-y border-neutral-300 bg-gray-50 text-neutral-700 font-semibold uppercase text-[11px] print:text-[9px] tracking-wider">
+                <tr className="border-y border-[#E6DFD2] bg-[#F5F0E6] text-[#4E5A50] font-bold uppercase text-[11px] print:text-[9px] tracking-wider">
                   <th className="py-2.5 pl-3.5 pr-2 w-[100px] whitespace-nowrap print:px-1.5 print:py-2 text-left">
                     ID STRUK
                   </th>
@@ -2529,56 +2564,58 @@ export default function TransaksiPage() {
                   </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-neutral-200 text-black">
+              <tbody className="divide-y divide-[#EDE7DA] text-[#143020]">
                 {isLoading ? (
                   <tr>
                     <td
                       colSpan={9}
-                      className="h-[280px] text-center text-neutral-800 font-medium align-middle"
+                      className="h-[240px] text-center text-[#5A635C] font-medium align-middle"
                     >
                       Memuat data transaksi...
                     </td>
                   </tr>
                 ) : paginatedTransactions.length === 0 ? (
                   <tr>
-                    <td
-                      colSpan={9}
-                      className="h-[280px] text-center text-neutral-800 font-medium align-middle"
-                    >
-                      Tidak ada transaksi yang cocok dengan filter.
+                    <td colSpan={9} className="h-[240px] text-center align-middle">
+                      <div className="flex flex-col items-center justify-center gap-2.5 text-[#5A635C]">
+                        <Calendar size={26} strokeWidth={1.6} className="text-[#B5AEA0]" />
+                        <span className="text-sm font-medium">
+                          Tidak ada transaksi yang cocok dengan filter.
+                        </span>
+                      </div>
                     </td>
                   </tr>
                 ) : (
                   paginatedTransactions.map((tx) => (
                     <tr
                       key={tx.id}
-                      className="hover:bg-amber-50/30 transition-colors"
+                      className="hover:bg-[#FAF5E9]/70 transition-colors"
                     >
-                      <td className="py-3 pl-3.5 pr-2 text-left font-mono font-bold text-black whitespace-nowrap">
+                      <td className="py-3 pl-3.5 pr-2 text-left font-mono font-bold text-[#143020] whitespace-nowrap">
                         {tx.id}
                       </td>
                       <td className="py-3 px-2 text-left whitespace-nowrap">
-                        <div className="font-mono font-bold text-black">
+                        <div className="font-mono font-bold text-[#143020]">
                           {tx.time} WIB
                         </div>
-                        <div className="text-[11px] text-neutral-700 font-medium">
+                        <div className="text-[11px] text-[#667067] font-medium">
                           {tx.date}
                         </div>
                       </td>
                       <td className="py-3 px-2 text-left whitespace-nowrap">
-                        <div className="font-semibold text-black">
+                        <div className="font-semibold text-[#143020]">
                           {tx.cashier}
                         </div>
                       </td>
                       <td className="py-3 px-2.5 text-left">
                         <div
-                          className="font-semibold text-black leading-snug break-words max-w-[260px]"
+                          className="font-semibold text-[#143020] leading-snug break-words max-w-[260px]"
                           title={tx.itemsSummary}
                         >
                           {tx.itemsSummary}
                         </div>
                         <div className="flex items-center gap-1.5 flex-wrap mt-1">
-                          <span className="text-[11px] text-emerald-700 font-medium">
+                          <span className="text-[11px] text-[#22613A] font-medium">
                             {tx.totalItems} item total
                           </span>
                           {tx.sambalSummary && (
@@ -2588,18 +2625,18 @@ export default function TransaksiPage() {
                           )}
                         </div>
                       </td>
-                      <td className="py-3 px-2 text-right font-medium text-neutral-950 whitespace-nowrap tabular-nums">
+                      <td className="py-3 px-2 text-right font-medium text-[#2A3A2E] whitespace-nowrap tabular-nums">
                         {formatRupiah(tx.subtotal)}
                       </td>
-                      <td className="py-3 px-2 text-right font-semibold text-black whitespace-nowrap tabular-nums">
+                      <td className="py-3 px-2 text-right font-bold text-[#143020] whitespace-nowrap tabular-nums">
                         {formatRupiah(tx.total)}
                       </td>
                       <td className="py-3 px-2 text-center whitespace-nowrap">
                         <span
-                          className={`inline-block font-semibold text-[11px] px-2.5 py-0.5 rounded-lg border ${
+                          className={`inline-block font-semibold text-[11px] px-2.5 py-0.5 rounded-full border ${
                             tx.paymentMethod === "QRIS"
-                              ? "bg-emerald-50 text-emerald-800 border-emerald-300"
-                              : "bg-blue-50 text-blue-800 border-blue-300"
+                              ? "bg-emerald-50 text-emerald-800 border-emerald-200"
+                              : "bg-[#FFF4E5] text-[#B86A14] border-[#F0D4B0]"
                           }`}
                         >
                           {tx.paymentMethod}
@@ -2607,10 +2644,10 @@ export default function TransaksiPage() {
                       </td>
                       <td className="py-3 px-2 text-center whitespace-nowrap">
                         <span
-                          className={`inline-block font-semibold text-[11px] px-2.5 py-0.5 rounded-lg border ${
+                          className={`inline-block font-semibold text-[11px] px-2.5 py-0.5 rounded-full border ${
                             tx.status === "Berhasil"
-                              ? "bg-emerald-50 text-emerald-700 border-emerald-300"
-                              : "bg-red-50 text-red-700 border-red-300"
+                              ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                              : "bg-red-50 text-red-700 border-red-200"
                           }`}
                         >
                           {tx.status}
@@ -2621,7 +2658,7 @@ export default function TransaksiPage() {
                           <button
                             type="button"
                             onClick={() => handlePrintReceipt(tx.id)}
-                            className="p-1.5 rounded-lg border border-neutral-300 bg-gray-50 hover:bg-gray-100 text-black hover:text-black cursor-pointer transition"
+                            className="p-1.5 rounded-lg border border-[#E0D8C9] bg-[#FAF6EC] hover:border-[#DF9132] hover:text-[#DF7B17] text-[#143020] cursor-pointer transition"
                             title="Cetak Struk"
                           >
                             <Printer size={13} />
@@ -2629,7 +2666,7 @@ export default function TransaksiPage() {
                           <button
                             type="button"
                             onClick={() => setSelectedTx(tx)}
-                            className="p-1.5 rounded-lg border border-neutral-300 bg-gray-50 hover:bg-gray-100 text-black hover:text-black cursor-pointer transition"
+                            className="p-1.5 rounded-lg border border-[#E0D8C9] bg-[#FAF6EC] hover:border-[#DF9132] hover:text-[#DF7B17] text-[#143020] cursor-pointer transition"
                             title="Lihat Detail"
                           >
                             <Eye size={13} />
@@ -2642,20 +2679,20 @@ export default function TransaksiPage() {
               </tbody>
               {displayedTransactions.length > 0 && (
                 <tfoot>
-                  <tr className="border-t-2 border-neutral-300 bg-gray-50/90 font-semibold text-black">
+                  <tr className="border-t-2 border-[#E0D8C9] bg-[#F5F0E6]/90 font-semibold text-[#143020]">
                     <td
                       colSpan={5}
-                      className="py-2.5 pl-3.5 pr-2 text-left text-xs uppercase tracking-wider text-neutral-950"
+                      className="py-2.5 pl-3.5 pr-2 text-left text-xs uppercase tracking-wider text-[#2A3A2E]"
                     >
                       Total Rekapitulasi ({displayedTransactions.length}{" "}
                       transaksi)
                     </td>
-                    <td className="py-2.5 px-2 text-right font-bold text-[#EA8E18] whitespace-nowrap tabular-nums">
+                    <td className="py-2.5 px-2 text-right font-bold text-[#DF7B17] whitespace-nowrap tabular-nums">
                       {formatRupiah(displayedTotalNominal)}
                     </td>
                     <td
                       colSpan={2}
-                      className="py-2.5 px-2 text-center text-[11px] font-semibold text-emerald-700 whitespace-nowrap"
+                      className="py-2.5 px-2 text-center text-[11px] font-semibold text-[#22613A] whitespace-nowrap"
                     >
                       Transaksi Selesai
                     </td>
@@ -2667,14 +2704,14 @@ export default function TransaksiPage() {
           </div>
 
           {/* Pagination Row */}
-          <div className="print:hidden pt-3 border-t border-neutral-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-neutral-800 font-medium">
+          <div className="print:hidden pt-3 border-t border-[#EDE7DA] flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-[#5A635C] font-medium">
             <div>
               Menampilkan{" "}
-              <strong className="text-black font-semibold">
+              <strong className="text-[#143020] font-semibold">
                 {paginatedTransactions.length}
               </strong>{" "}
               dari{" "}
-              <strong className="text-black font-semibold">
+              <strong className="text-[#143020] font-semibold">
                 {displayedTransactions.length}
               </strong>{" "}
               transaksi
@@ -2685,7 +2722,7 @@ export default function TransaksiPage() {
                 type="button"
                 disabled={activePage <= 1}
                 onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                className="px-3.5 py-1.5 border border-neutral-400 rounded-lg text-black font-medium hover:text-black hover:bg-gray-50 disabled:opacity-40 disabled:pointer-events-none transition cursor-pointer"
+                className="px-3.5 py-1.5 border border-[#DDD4C4] rounded-lg text-[#143020] font-medium hover:bg-[#F5F0E6] disabled:opacity-40 disabled:pointer-events-none transition cursor-pointer"
               >
                 Sebelumnya
               </button>
@@ -2697,8 +2734,8 @@ export default function TransaksiPage() {
                     onClick={() => setCurrentPage(page)}
                     className={`w-8 h-8 rounded-lg font-semibold transition cursor-pointer ${
                       activePage === page
-                        ? "bg-[#1E3A1C] text-white"
-                        : "border border-neutral-400 text-black hover:bg-gray-50"
+                        ? "bg-[#102B1B] text-[#F4EFE4]"
+                        : "border border-[#DDD4C4] text-[#143020] hover:bg-[#F5F0E6]"
                     }`}
                   >
                     {page}
@@ -2711,7 +2748,7 @@ export default function TransaksiPage() {
                 onClick={() =>
                   setCurrentPage((p) => Math.min(totalPages, p + 1))
                 }
-                className="px-3.5 py-1.5 border border-neutral-400 rounded-lg text-black font-semibold hover:bg-gray-50 disabled:opacity-40 disabled:pointer-events-none transition cursor-pointer"
+                className="px-3.5 py-1.5 border border-[#DDD4C4] rounded-lg text-[#143020] font-semibold hover:bg-[#F5F0E6] disabled:opacity-40 disabled:pointer-events-none transition cursor-pointer"
               >
                 Selanjutnya
               </button>
@@ -2720,8 +2757,8 @@ export default function TransaksiPage() {
         </section>
 
         {/* FOOTER SISTEM */}
-        <footer className="print:hidden pt-3 pb-4 border-t border-neutral-200 flex items-center justify-between text-xs text-neutral-700 font-medium">
-          <span className="font-display font-bold text-[#EA8E18]">PrekDuaDara</span>
+        <footer className="print:hidden pt-2 pb-2 border-t border-[#E6DFD2] flex items-center justify-between text-xs text-[#6B726A] font-medium">
+          <span className="font-display font-bold text-[#DF7B17]">PrekDuaDara</span>
           <span>&copy; 2026 PrekDuaDara. All rights reserved.</span>
         </footer>
       </main>
