@@ -6,6 +6,17 @@ import { useAuth } from "@/context/AuthContext";
 import { useTransactions, Transaction } from "@/context/TransactionContext";
 import { API_BASE_URL, getAuthHeaders } from "@/lib/api";
 import {
+  formatRupiah,
+  formatSignedRupiah,
+  getOrderType,
+  getPackagingFee,
+  getRoundingAmount,
+  getTotalSubLabel,
+  getTransactionNotes,
+  isTakeawayOrder,
+  printTransactionReceipt,
+} from "@/lib/transactionHelpers";
+import {
   Calendar,
   CheckCircle2,
   ChevronDown,
@@ -610,8 +621,13 @@ export default function TransaksiPage() {
     setCurrentPage(1);
   };
 
-  const handlePrintReceipt = (id: string) => {
-    showToast(`Mengirim struk ${id} ke printer thermal...`);
+  const handlePrintReceipt = (tx: Transaction) => {
+    const opened = printTransactionReceipt(tx);
+    if (opened) {
+      showToast(`Membuka tampilan cetak struk ${tx.id}...`);
+    } else {
+      showToast(`Izinkan pop-up browser untuk mencetak struk ${tx.id}.`);
+    }
   };
 
   useEffect(() => {
@@ -641,36 +657,6 @@ export default function TransaksiPage() {
       }
     };
   }, []);
-
-  const formatRupiah = (val: number) => "Rp " + val.toLocaleString("id-ID");
-
-  const getTotalSubLabel = (tx: Transaction): string => {
-    const isTakeaway =
-      tx.orderType === "Takeaway" || tx.orderType === "Ojol Delivery";
-    const packagingFee = tx.packagingFee ?? 0;
-    const roundingDiff = tx.roundingDiff ?? 0;
-    const hasPackaging =
-      packagingFee > 0 || (isTakeaway && tx.total > tx.subtotal);
-    const remainingDiff = tx.total - tx.subtotal - packagingFee;
-    const hasRounding =
-      roundingDiff !== 0 ||
-      (tx.paymentMethod === "Tunai" && !isTakeaway && tx.total !== tx.subtotal) ||
-      (hasPackaging &&
-        tx.paymentMethod === "Tunai" &&
-        packagingFee > 0 &&
-        remainingDiff !== 0);
-
-    if ((isTakeaway || hasPackaging) && hasRounding) {
-      return "+Bungkus • Pembulatan";
-    }
-    if (isTakeaway || hasPackaging) {
-      return "Takeaway • +Bungkus";
-    }
-    if (hasRounding) {
-      return "Pembulatan";
-    }
-    return "Dine-in";
-  };
 
   // Filter transaksi sesuai periode dan cabang aktif langsung dari MariaDB
   const periodTransactions = useMemo(() => {
@@ -1228,8 +1214,12 @@ export default function TransaksiPage() {
       "ID Struk",
       "Waktu",
       "Kasir",
+      "Tipe Pesanan",
       "Ringkasan Item",
+      "Catatan",
       "Subtotal",
+      "Biaya Bungkus",
+      "Pembulatan",
       "Total Akhir",
       "Metode",
       "Status",
@@ -1239,8 +1229,12 @@ export default function TransaksiPage() {
       tx.id,
       `${tx.date}, ${tx.time} WIB`,
       tx.cashier,
+      getOrderType(tx),
       `${tx.itemsSummary} (${tx.totalItems} item)`,
+      getTransactionNotes(tx) ?? "-",
       formatRupiah(tx.subtotal),
+      formatRupiah(getPackagingFee(tx)),
+      formatSignedRupiah(getRoundingAmount(tx)),
       formatRupiah(tx.total),
       tx.paymentMethod,
       tx.status,
@@ -1332,7 +1326,7 @@ export default function TransaksiPage() {
             </div>
 
             {/* Konten Kertas Struk Thermal */}
-            <div className="p-5 bg-[#FCFBF7] font-mono text-xs">
+            <div className="p-5 bg-[#FCFBF7] font-mono text-xs max-h-[75vh] overflow-y-auto">
               <div className="border border-neutral-300 bg-white p-4 rounded-xl shadow-xs">
                 {/* Logo & Judul Struk */}
                 <div className="text-center pb-3 border-b border-dashed border-neutral-300 mb-3.5">
@@ -1343,7 +1337,7 @@ export default function TransaksiPage() {
                     Spesial Ayam Geprek &amp; Geprek Bakar
                   </div>
                   <div className="text-[11px] text-neutral-700 font-sans font-medium">
-                    Gerai Utama • Telp: 0812-xxxx-xxxx
+                    Gerai Utama • Telp: 0812-8899-7766
                   </div>
                 </div>
 
@@ -1363,6 +1357,18 @@ export default function TransaksiPage() {
                     <span className="text-neutral-800">Kasir:</span>
                     <span className="font-bold text-black">
                       {selectedTx.cashier}
+                    </span>
+                  </div>
+                  <div className="flex justify-between items-center">
+                    <span className="text-neutral-800">Tipe Pesanan:</span>
+                    <span
+                      className={`font-sans font-bold px-2 py-0.5 rounded text-[10px] border ${
+                        isTakeawayOrder(selectedTx)
+                          ? "bg-amber-50 text-amber-800 border-amber-200"
+                          : "bg-[#ECF5EE] text-[#194528] border-[#C6DFCD]"
+                      }`}
+                    >
+                      {getOrderType(selectedTx)}
                     </span>
                   </div>
                 </div>
@@ -1407,17 +1413,41 @@ export default function TransaksiPage() {
                   </div>
                 </div>
 
+                {/* Box Highlight Catatan Pesanan */}
+                {getTransactionNotes(selectedTx) && (
+                  <div className="mb-3.5 p-2.5 rounded-lg bg-[#FFF8EB] border border-[#F0D4A2] font-sans">
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-[#B86A14] mb-0.5">
+                      Catatan Pesanan
+                    </div>
+                    <p className="text-xs text-[#4A2D0B] font-medium leading-relaxed break-words">
+                      Catatan: {getTransactionNotes(selectedTx)}
+                    </p>
+                  </div>
+                )}
+
                 {/* Kalkulasi Harga */}
                 <div className="space-y-1.5 border-b border-dashed border-neutral-300 pb-3.5 mb-3.5 text-[11px]">
                   <div className="flex justify-between">
                     <span className="text-neutral-800">Subtotal:</span>
-                    <span className="font-semibold text-black">
+                    <span className="font-semibold text-black tabular-nums">
                       {formatRupiah(selectedTx.subtotal)}
                     </span>
                   </div>
-                  <div className="flex justify-between text-xs font-bold text-black pt-1">
+                  <div className="flex justify-between">
+                    <span className="text-neutral-800">Biaya Bungkus:</span>
+                    <span className="font-semibold text-black tabular-nums">
+                      {formatRupiah(getPackagingFee(selectedTx))}
+                    </span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-neutral-800">Pembulatan:</span>
+                    <span className="font-semibold text-black tabular-nums">
+                      {formatSignedRupiah(getRoundingAmount(selectedTx))}
+                    </span>
+                  </div>
+                  <div className="flex justify-between text-xs font-bold text-black pt-1.5 mt-1 border-t border-neutral-200">
                     <span>TOTAL AKHIR:</span>
-                    <span className="text-[#EA8E18]">
+                    <span className="text-[#EA8E18] tabular-nums">
                       {formatRupiah(selectedTx.total)}
                     </span>
                   </div>
@@ -1435,13 +1465,13 @@ export default function TransaksiPage() {
                     <>
                       <div className="flex justify-between items-center">
                         <span className="text-gray-500">Uang Pelanggan:</span>
-                        <span className="font-semibold text-gray-800">
+                        <span className="font-semibold text-gray-800 tabular-nums">
                           {formatRupiah(selectedTx.cashReceived ?? selectedTx.total)}
                         </span>
                       </div>
                       <div className="flex justify-between items-center">
                         <span className="text-gray-500">Kembalian:</span>
-                        <span className="font-bold text-emerald-600">
+                        <span className="font-bold text-emerald-600 tabular-nums">
                           {formatRupiah(selectedTx.changeAmount ?? 0)}
                         </span>
                       </div>
@@ -1462,8 +1492,11 @@ export default function TransaksiPage() {
                 </div>
 
                 {/* Footer Struk */}
-                <div className="text-center text-[10px] text-neutral-700 font-sans mt-4 pt-3 border-t border-dashed border-neutral-200">
-                  Matur nuwun sampun mampir! Pedasnya bikin nagih.
+                <div className="text-center text-[10px] text-neutral-700 font-sans mt-4 pt-3 border-t border-dashed border-neutral-200 space-y-1">
+                  <div className="font-semibold text-neutral-900">
+                    Harga menu sudah termasuk pajak
+                  </div>
+                  <div>Matur nuwun sampun mampir! Pedasnya bikin nagih.</div>
                 </div>
               </div>
             </div>
@@ -1480,7 +1513,7 @@ export default function TransaksiPage() {
               <button
                 type="button"
                 onClick={() => {
-                  handlePrintReceipt(selectedTx.id);
+                  handlePrintReceipt(selectedTx);
                   setSelectedTx(null);
                 }}
                 className="px-4 py-2 bg-[#2D452B] hover:bg-[#223520] text-white rounded-xl text-xs font-bold transition cursor-pointer shadow-xs"
@@ -2645,6 +2678,15 @@ export default function TransaksiPage() {
                           {tx.itemsSummary}
                         </div>
                         <div className="flex items-center gap-1.5 flex-wrap mt-1">
+                          <span
+                            className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold border ${
+                              isTakeawayOrder(tx)
+                                ? "bg-amber-50 border-amber-200 text-amber-800"
+                                : "bg-[#ECF5EE] border-[#C6DFCD] text-[#194528]"
+                            }`}
+                          >
+                            {getOrderType(tx)}
+                          </span>
                           <span className="text-[11px] text-[#22613A] font-medium">
                             {tx.totalItems} item total
                           </span>
@@ -2654,6 +2696,12 @@ export default function TransaksiPage() {
                             </span>
                           )}
                         </div>
+                        {getTransactionNotes(tx) && (
+                          <div className="mt-1 text-[11px] text-[#7A4A10] bg-[#FEF6E7] border border-[#F2DCB6] rounded-md px-2 py-0.5 leading-snug max-w-[260px] break-words">
+                            <span className="font-semibold">Catatan:</span>{" "}
+                            {getTransactionNotes(tx)}
+                          </div>
+                        )}
                       </td>
                       <td className="py-3 px-2 text-right font-medium text-[#2A3A2E] whitespace-nowrap tabular-nums">
                         {formatRupiah(tx.subtotal)}
@@ -2692,7 +2740,7 @@ export default function TransaksiPage() {
                         <div className="inline-flex items-center gap-1">
                           <button
                             type="button"
-                            onClick={() => handlePrintReceipt(tx.id)}
+                            onClick={() => handlePrintReceipt(tx)}
                             className="p-1.5 rounded-lg border border-[#E0D8C9] bg-[#FAF6EC] hover:border-[#DF9132] hover:text-[#DF7B17] text-[#143020] cursor-pointer transition"
                             title="Cetak Struk"
                           >

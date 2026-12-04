@@ -13,6 +13,8 @@ export interface TransactionItem {
   subtotal: number;
 }
 
+export type OrderType = 'Dine-In' | 'Takeaway' | 'Ojol Delivery';
+
 export interface Transaction {
   id: string;
   time: string;
@@ -25,17 +27,21 @@ export interface Transaction {
   items?: TransactionItem[];
   sambalSummary?: string;
   totalItems: number;
+  order_type: OrderType;
   subtotal: number;
   diskon: number;
-  packagingFee?: number;
-  roundingDiff?: number;
+  packaging_fee: number;
+  rounding_amount: number;
+  notes?: string | null;
   total: number;
   cashReceived?: number;
   changeAmount?: number;
   paymentMethod: 'Tunai' | 'QRIS';
   status: 'Berhasil' | 'Batal';
   branch?: string;
-  orderType?: 'Dine-In' | 'Takeaway' | 'Ojol Delivery';
+  orderType?: OrderType;
+  packagingFee?: number;
+  roundingDiff?: number;
   addons?: string;
   relativeTime?: string;
 }
@@ -105,10 +111,15 @@ interface RawTransaction {
   subtotal?: number | string;
   packagingFee?: number | string;
   packaging_fee?: number | string;
+  roundingAmount?: number | string;
+  rounding_amount?: number | string;
   roundingDiff?: number | string;
   rounding_diff?: number | string;
   orderType?: string;
   order_type?: string;
+  notes?: string | null;
+  note?: string | null;
+  catatan?: string | null;
   total?: number | string;
   cashReceived?: number | string;
   cash_received?: number | string;
@@ -215,28 +226,44 @@ export function TransactionProvider({ children }: { children: React.ReactNode })
               0
             );
             const rawTotalVal = Number(tx.total) || 0;
-            const resolvedSubtotal =
-              tx.subtotal !== undefined && tx.subtotal !== null && Number(tx.subtotal) > 0
-                ? Number(tx.subtotal)
-                : parsedItemsSubtotal > 0
-                  ? parsedItemsSubtotal
-                  : rawTotalVal;
-            const rawOrderType = String(tx.orderType || tx.order_type || '').toLowerCase();
-            const resolvedOrderType: Transaction['orderType'] =
+            const rawOrderType = String(tx.order_type || tx.orderType || '').toLowerCase();
+            const resolvedOrderType: OrderType =
               rawOrderType.includes('ojol') ||
               rawOrderType.includes('delivery') ||
               rawOrderType.includes('grab') ||
               rawOrderType.includes('gojek')
                 ? 'Ojol Delivery'
                 : rawOrderType.includes('takeaway') ||
+                    rawOrderType.includes('take_away') ||
+                    rawOrderType.includes('take away') ||
                     rawOrderType.includes('bungkus') ||
                     rawOrderType.includes('bawa pulang')
                   ? 'Takeaway'
                   : 'Dine-In';
             const resolvedPackagingFee =
-              Number(tx.packagingFee ?? tx.packaging_fee) || 0;
-            const resolvedRoundingDiff =
-              Number(tx.roundingDiff ?? tx.rounding_diff) || 0;
+              Number(tx.packaging_fee ?? tx.packagingFee) || 0;
+            const resolvedRoundingAmount =
+              Number(
+                tx.rounding_amount ??
+                  tx.roundingAmount ??
+                  tx.rounding_diff ??
+                  tx.roundingDiff
+              ) || 0;
+            const rawNotes = tx.notes ?? tx.note ?? tx.catatan;
+            const resolvedNotes =
+              typeof rawNotes === 'string' && rawNotes.trim() !== ''
+                ? rawNotes.trim()
+                : null;
+            const fallbackDerivedSubtotal =
+              rawTotalVal - resolvedPackagingFee - resolvedRoundingAmount;
+            const resolvedSubtotal =
+              tx.subtotal !== undefined && tx.subtotal !== null && Number(tx.subtotal) > 0
+                ? Number(tx.subtotal)
+                : parsedItemsSubtotal > 0
+                  ? parsedItemsSubtotal
+                  : fallbackDerivedSubtotal > 0
+                    ? fallbackDerivedSubtotal
+                    : rawTotalVal;
 
             return {
               id: tx.id.startsWith('#') ? tx.id : `#${tx.id}`,
@@ -250,10 +277,14 @@ export function TransactionProvider({ children }: { children: React.ReactNode })
               items: parsedItems,
               sambalSummary: sambalSummary || undefined,
               totalItems: Number(tx.totalItems) || 1,
+              order_type: resolvedOrderType,
               subtotal: resolvedSubtotal,
               diskon: 0,
+              packaging_fee: resolvedPackagingFee,
+              rounding_amount: resolvedRoundingAmount,
+              notes: resolvedNotes,
               packagingFee: resolvedPackagingFee,
-              roundingDiff: resolvedRoundingDiff,
+              roundingDiff: resolvedRoundingAmount,
               total: rawTotalVal,
               cashReceived:
                 tx.cashReceived !== undefined && tx.cashReceived !== null
@@ -322,8 +353,20 @@ export function TransactionProvider({ children }: { children: React.ReactNode })
     const timeStr = now.toTimeString().split(' ')[0];
     const idStr = `#TRX-${now.getFullYear()}${(now.getMonth() + 1).toString().padStart(2, '0')}-${Math.floor(1000 + Math.random() * 9000)}`;
 
+    const resolvedOrderType: OrderType =
+      newTx.order_type ?? newTx.orderType ?? 'Dine-In';
+    const resolvedPackagingFee = newTx.packaging_fee ?? newTx.packagingFee ?? 0;
+    const resolvedRoundingAmount = newTx.rounding_amount ?? newTx.roundingDiff ?? 0;
+
     const fullTx: Transaction = {
       ...newTx,
+      order_type: resolvedOrderType,
+      orderType: resolvedOrderType,
+      packaging_fee: resolvedPackagingFee,
+      packagingFee: resolvedPackagingFee,
+      rounding_amount: resolvedRoundingAmount,
+      roundingDiff: resolvedRoundingAmount,
+      notes: newTx.notes ?? null,
       id: idStr,
       time: timeStr,
       date: 'Hari ini',
@@ -349,8 +392,14 @@ export function TransactionProvider({ children }: { children: React.ReactNode })
       terminal: 'Pos-01 (Rian)',
       itemsSummary: '1x Ayam Geprek Bakar + Es Teh',
       totalItems: 1,
+      order_type: 'Dine-In',
       subtotal: 18000,
       diskon: 0,
+      packaging_fee: 0,
+      rounding_amount: 0,
+      notes: null,
+      packagingFee: 0,
+      roundingDiff: 0,
       total: 18000,
       paymentMethod: 'QRIS',
       status: 'Berhasil',
@@ -366,11 +415,13 @@ export function TransactionProvider({ children }: { children: React.ReactNode })
   // Filter Transactions
   const filteredTransactions = useMemo(() => {
     return transactions.filter((tx) => {
+      const normalizedQuery = searchQuery.toLowerCase();
       const matchSearch =
         searchQuery === '' ||
-        tx.id.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        tx.cashier.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        tx.itemsSummary.toLowerCase().includes(searchQuery.toLowerCase());
+        tx.id.toLowerCase().includes(normalizedQuery) ||
+        tx.cashier.toLowerCase().includes(normalizedQuery) ||
+        tx.itemsSummary.toLowerCase().includes(normalizedQuery) ||
+        (tx.notes ?? '').toLowerCase().includes(normalizedQuery);
 
       const matchPayment =
         filterPayment === 'Semua' ||

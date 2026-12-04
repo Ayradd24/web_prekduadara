@@ -1334,7 +1334,10 @@ export default function PengaturanTokoPage() {
 
                 <div className="border-t border-dashed border-neutral-300 my-2.5"></div>
 
-                <div className="text-center text-[9px] text-neutral-700 leading-snug">
+                <div className="text-center text-[9px] text-neutral-700 leading-snug space-y-1">
+                  <p className="font-semibold text-neutral-900">
+                    Harga menu sudah termasuk pajak
+                  </p>
                   <p>{currentConfig.pesanFooter}</p>
                 </div>
               </div>
