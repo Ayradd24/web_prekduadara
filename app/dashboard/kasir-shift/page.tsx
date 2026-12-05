@@ -18,6 +18,9 @@ import {
   Coffee,
   CreditCard,
   Edit3,
+  Eye,
+  EyeOff,
+  KeyRound,
   Power,
   Printer,
   Repeat,
@@ -57,6 +60,7 @@ export interface KasirItem {
   shiftHours: string;
   statusLive: LiveStatusType;
   isActive: boolean;
+  passkey?: string;
   branch: SingleBranchName;
   avatarColor: string;
   initials: string;
@@ -74,6 +78,7 @@ interface ApiCashierRow {
   status_live?: LiveStatusType;
   isActive?: boolean | number;
   is_active?: boolean | number;
+  passkey?: string;
   branch?: string;
   createdAt?: string;
 }
@@ -206,6 +211,9 @@ export default function KasirShiftPage() {
   const [formName, setFormName] = useState("");
   const [formRole, setFormRole] = useState("Kasir");
   const [formId, setFormId] = useState("#KSR-001");
+  const [formPasskey, setFormPasskey] = useState("123456");
+  const [showFormPasskey, setShowFormPasskey] = useState(false);
+  const [visiblePasskeys, setVisiblePasskeys] = useState<Record<string, boolean>>({});
   const [formBranch, setFormBranch] = useState<SingleBranchName>("Gerai Utama");
   const [formShift, setFormShift] = useState<"Pagi" | "Siang" | "Malam" | "Kustom">(
     "Pagi"
@@ -293,6 +301,7 @@ export default function KasirShiftPage() {
               shiftHours,
               statusLive: liveStatus,
               isActive: activeFlag,
+              passkey: c.passkey || "123456",
               branch: "Gerai Utama",
               avatarColor: avatarBgs[idx % avatarBgs.length],
               initials: getInitials(c.name),
@@ -631,6 +640,8 @@ export default function KasirShiftPage() {
     } else {
       setFormShift("Pagi");
     }
+    setFormPasskey(kasir.passkey || "123456");
+    setShowFormPasskey(false);
     setFormIsActive(kasir.isActive);
 
     const formElem = document.getElementById("form-kasir-container");
@@ -644,12 +655,21 @@ export default function KasirShiftPage() {
     setFormName("");
     setFormRole("Kasir");
     setFormId(generateNextCashierCode(kasirList));
+    setFormPasskey("123456");
+    setShowFormPasskey(false);
     setFormBranch("Gerai Utama");
     setFormShift("Pagi");
     setCustomStartTime("09:00");
     setCustomEndTime("18:00");
     setFormIsActive(true);
   }, [kasirList]);
+
+  const togglePasskeyVisibility = useCallback((kasirId: string) => {
+    setVisiblePasskeys((prev) => ({
+      ...prev,
+      [kasirId]: !prev[kasirId],
+    }));
+  }, []);
 
   // 5. SIMPAN KASIR (POST / PUT ke Database + State Multi-Cabang)
   const handleSaveKasir = async (e: React.FormEvent) => {
@@ -658,9 +678,15 @@ export default function KasirShiftPage() {
     const cleanRole = formRole.trim() || "Kasir";
     const rawCode = formId.trim().toUpperCase();
     const cleanCode = rawCode.startsWith("#") ? rawCode : `#${rawCode}`;
+    const cleanPasskey = formPasskey.replace(/\D/g, "").slice(0, 6);
 
     if (!cleanName) {
       showToast("Nama lengkap kasir wajib diisi!", "warning");
+      return;
+    }
+
+    if (!/^\d{6}$/.test(cleanPasskey)) {
+      showToast("Passkey kasir wajib 6 digit angka!", "warning");
       return;
     }
 
@@ -728,6 +754,7 @@ export default function KasirShiftPage() {
               shift: chosen.label,
               shiftMain: chosen.main,
               shiftHours: chosen.hours,
+              passkey: cleanPasskey,
               statusLive,
               isActive: formIsActive,
               branch: formBranch,
@@ -788,7 +815,7 @@ export default function KasirShiftPage() {
       }
 
       try {
-        await fetch(
+        const res = await fetch(
           `${API_BASE_URL}/api/cashiers/${encodeURIComponent(editingId)}`,
           {
             method: "PUT",
@@ -799,9 +826,14 @@ export default function KasirShiftPage() {
               shift: chosen.label,
               status_live: statusLive,
               is_active: formIsActive,
+              passkey: cleanPasskey,
             }),
           }
         );
+        const resJson = await res.json().catch(() => null);
+        if (!res.ok || (resJson && resJson.success === false)) {
+          showToast(resJson?.message || "Gagal memperbarui data kasir.", "warning");
+        }
         loadCashiersFromDB();
       } catch {
         // Tetap tersimpan di state lokal
@@ -816,6 +848,8 @@ export default function KasirShiftPage() {
       setFormRole("Kasir");
       setFormId(generateNextCashierCode(nextList));
       setFormShift("Pagi");
+      setFormPasskey("123456");
+      setShowFormPasskey(false);
       setCustomStartTime("09:00");
       setCustomEndTime("18:00");
       setFormIsActive(true);
@@ -827,6 +861,7 @@ export default function KasirShiftPage() {
         shift: chosen.label,
         shiftMain: chosen.main,
         shiftHours: chosen.hours,
+        passkey: cleanPasskey,
         statusLive,
         isActive: formIsActive,
         branch: "Gerai Utama",
@@ -848,6 +883,7 @@ export default function KasirShiftPage() {
             shift: chosen.label,
             status_live: statusLive,
             is_active: formIsActive,
+            passkey: cleanPasskey,
           }),
         });
         const resJson = await res.json();
@@ -866,6 +902,8 @@ export default function KasirShiftPage() {
       setFormName("");
       setFormRole("Kasir");
       setFormId(generateNextCashierCode(nextList));
+      setFormPasskey("123456");
+      setShowFormPasskey(false);
       setFormShift("Pagi");
       setCustomStartTime("09:00");
       setCustomEndTime("18:00");
@@ -925,6 +963,8 @@ export default function KasirShiftPage() {
       setEditingId(null);
       setFormName("");
       setFormId(generateNextCashierCode(nextList));
+      setFormPasskey("123456");
+      setShowFormPasskey(false);
       setFormShift("Pagi");
       setCustomStartTime("09:00");
       setCustomEndTime("18:00");
@@ -1871,6 +1911,35 @@ export default function KasirShiftPage() {
                                 <span className="font-mono inline-block px-1.5 py-0.2 rounded bg-gray-100 border border-neutral-200 text-neutral-950 font-bold text-[10px] shrink-0">
                                   {kasir.id}
                                 </span>
+                                <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded bg-amber-50 border border-amber-200 text-neutral-900 font-mono font-bold text-[10px] shrink-0">
+                                  <KeyRound className="w-2.5 h-2.5 text-[#EA8E18]" />
+                                  <span>
+                                    {visiblePasskeys[kasir.id]
+                                      ? kasir.passkey || "123456"
+                                      : "••••••"}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() => togglePasskeyVisibility(kasir.id)}
+                                    title={
+                                      visiblePasskeys[kasir.id]
+                                        ? "Sembunyikan Passkey"
+                                        : "Lihat Passkey"
+                                    }
+                                    aria-label={
+                                      visiblePasskeys[kasir.id]
+                                        ? `Sembunyikan passkey ${kasir.name}`
+                                        : `Lihat passkey ${kasir.name}`
+                                    }
+                                    className="text-neutral-600 hover:text-black focus:outline-none cursor-pointer ml-0.5"
+                                  >
+                                    {visiblePasskeys[kasir.id] ? (
+                                      <EyeOff className="w-3 h-3" />
+                                    ) : (
+                                      <Eye className="w-3 h-3" />
+                                    )}
+                                  </button>
+                                </span>
                               </div>
                             </div>
                           </div>
@@ -2105,6 +2174,45 @@ export default function KasirShiftPage() {
                     onChange={(e) => setFormId(e.target.value)}
                     className="w-full px-3.5 py-2 border border-neutral-300 rounded-xl text-xs sm:text-sm font-mono font-bold text-black disabled:bg-gray-100 disabled:text-neutral-800 focus:outline-none focus:border-[#EA8E18]"
                   />
+                </div>
+
+                {/* 4. Passkey Kasir (6 digit angka) */}
+                <div>
+                  <label className="block text-xs font-semibold text-black uppercase tracking-wider mb-1">
+                    PASSKEY KASIR (6 DIGIT) *
+                  </label>
+                  <div className="relative">
+                    <input
+                      type={showFormPasskey ? "text" : "password"}
+                      inputMode="numeric"
+                      maxLength={6}
+                      required
+                      value={formPasskey}
+                      onChange={(e) =>
+                        setFormPasskey(e.target.value.replace(/\D/g, "").slice(0, 6))
+                      }
+                      placeholder="Masukkan 6 digit angka..."
+                      className="w-full pl-3.5 pr-10 py-2 border border-neutral-300 rounded-xl text-xs sm:text-sm font-mono font-bold tracking-widest text-black focus:outline-none focus:border-[#EA8E18]"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowFormPasskey((prev) => !prev)}
+                      title={showFormPasskey ? "Sembunyikan Passkey" : "Lihat Passkey"}
+                      aria-label={
+                        showFormPasskey ? "Sembunyikan Passkey" : "Lihat Passkey"
+                      }
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-600 hover:text-black focus:outline-none cursor-pointer"
+                    >
+                      {showFormPasskey ? (
+                        <EyeOff className="w-4 h-4" />
+                      ) : (
+                        <Eye className="w-4 h-4" />
+                      )}
+                    </button>
+                  </div>
+                  <p className="mt-1 text-[11px] text-neutral-600">
+                    Digunakan kasir untuk masuk shift di aplikasi mobile (6 angka).
+                  </p>
                 </div>
 
                 {/* 4. Shift Kerja Reguler */}
