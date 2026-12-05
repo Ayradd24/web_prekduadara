@@ -120,8 +120,9 @@ function mapApiUser(userObj: {
 
 export default function LoginPage() {
   const router = useRouter();
-  const { login } = useAuth();
+  const { login, isAuthenticated, isLoading } = useAuth();
   const oauthCallbackHandledRef = useRef(false);
+  const [isManualLoginSuccess, setIsManualLoginSuccess] = useState(false);
 
   // Mode Halaman
   const [mode, setMode] = useState<AuthMode>('login');
@@ -151,6 +152,13 @@ export default function LoginPage() {
   const [alert, setAlert] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [countdown, setCountdown] = useState(0);
   const [devOtpHint, setDevOtpHint] = useState<string | null>(null);
+
+  // Jika user sudah memiliki sesi login yang valid, langsung alihkan ke /dashboard
+  useEffect(() => {
+    if (!isLoading && isAuthenticated && !isManualLoginSuccess) {
+      router.replace('/dashboard');
+    }
+  }, [isLoading, isAuthenticated, isManualLoginSuccess, router]);
 
   // Timer hitung mundur kirim ulang OTP
   useEffect(() => {
@@ -287,6 +295,7 @@ export default function LoginPage() {
           const userObj = data.data.user;
           const jwtToken = data.data.accessToken || data.data.token || data.token;
 
+          setIsManualLoginSuccess(true);
           login(mapApiUser(userObj), jwtToken);
           setAlert({
             type: 'success',
@@ -348,6 +357,7 @@ export default function LoginPage() {
         const userObj = data.data.user;
         const jwtToken = data.data.accessToken || data.data.token || data.token;
 
+        setIsManualLoginSuccess(true);
         login(mapApiUser(userObj), jwtToken);
         router.push('/dashboard');
       } else {
@@ -458,6 +468,7 @@ export default function LoginPage() {
         const userObj = data.data.user;
         const jwtToken = data.data.accessToken || data.data.token || data.token;
 
+        setIsManualLoginSuccess(true);
         login(mapApiUser(userObj), jwtToken);
         setAlert({
           type: 'success',
@@ -560,6 +571,7 @@ export default function LoginPage() {
         const userObj = data.data.user;
         const jwtToken = data.data.accessToken || data.data.token || data.token;
 
+        setIsManualLoginSuccess(true);
         login(mapApiUser(userObj), jwtToken);
 
         setAlert({
@@ -734,6 +746,20 @@ export default function LoginPage() {
 
   const compactInputClass =
     'login-dark-input w-full px-3.5 py-2.5 rounded-xl border border-[#EAE4D7]/22 bg-[#211F1B]/95 focus:outline-none focus:border-[#E08A3C] focus:ring-2 focus:ring-[#E08A3C]/20 text-sm text-[#F3EFE6] placeholder:text-[#8E887E] transition';
+
+  if (!isLoading && isAuthenticated && !isManualLoginSuccess) {
+    return (
+      <div className="min-h-screen w-full bg-[#FAF6EC] flex items-center justify-center p-4">
+        <div className="bg-[#FEFCF8] rounded-2xl px-8 py-6 shadow-sm border border-[#E6DFD2] text-center max-w-sm w-full">
+          <div className="w-8 h-8 border-4 border-[#102B1B] border-t-transparent rounded-full animate-spin mx-auto mb-3" />
+          <p className="text-sm font-bold text-[#143020]">Mengalihkan ke Dashboard...</p>
+          <p className="text-xs text-[#5A635C] mt-1">
+            Sesi login Anda masih aktif.
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <main className="relative min-h-screen w-full overflow-x-hidden bg-[#12110F] text-[#F6F4EE]">
