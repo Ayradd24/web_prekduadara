@@ -6,6 +6,8 @@ import { useAuth } from "@/context/AuthContext";
 import { API_BASE_URL, getAuthHeaders } from "@/lib/api";
 import {
   AlertTriangle,
+  ArrowDown,
+  ArrowUp,
   CheckCircle2,
   Coins,
   Edit3,
@@ -31,7 +33,35 @@ interface ProductItem {
   category: string;
   image?: string;
   image_url?: string;
+  sort_order?: number;
   created_at?: string;
+}
+
+interface RawApiProduct {
+  id: number | string;
+  name?: string;
+  description?: string | null;
+  price?: number | string;
+  category?: string;
+  image?: string | null;
+  image_url?: string | null;
+  sort_order?: number | string | null;
+  created_at?: string;
+}
+
+function mapApiProductItem(item: RawApiProduct): ProductItem {
+  const rawImage = item.image || item.image_url || "";
+  return {
+    id: Number(item.id),
+    name: String(item.name || ""),
+    description: String(item.description || ""),
+    price: Number(item.price) || 0,
+    category: String(item.category || "Paket Menu"),
+    image: rawImage ? String(rawImage) : "",
+    image_url: item.image_url ? String(item.image_url) : undefined,
+    sort_order: item.sort_order != null ? Number(item.sort_order) : undefined,
+    created_at: item.created_at,
+  };
 }
 
 const SAMBAL_OPTIONS = [
@@ -294,12 +324,14 @@ export default function ManajemenMenuPage() {
     ratio: string;
   } | null>(null);
   const [isCompressing, setIsCompressing] = useState(false);
+  const [imageRequiredError, setImageRequiredError] = useState(false);
   const nameInputRef = useRef<HTMLInputElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   // Modal Konfirmasi Hapus
   const [deleteTarget, setDeleteTarget] = useState<ProductItem | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [isReordering, setIsReordering] = useState(false);
 
   // Toast Notification dengan cleanup timer
   const [toastMsg, setToastMsg] = useState<{
@@ -339,29 +371,8 @@ export default function ManajemenMenuPage() {
       });
       const json = await res.json();
       if (res.ok && json.success && Array.isArray(json.data)) {
-        const mapped: ProductItem[] = json.data.map(
-          (item: {
-            id: number | string;
-            name?: string;
-            description?: string | null;
-            price?: number | string;
-            category?: string;
-            image?: string | null;
-            image_url?: string | null;
-            created_at?: string;
-          }) => {
-            const rawImage = item.image || item.image_url || "";
-            return {
-              id: Number(item.id),
-              name: String(item.name || ""),
-              description: String(item.description || ""),
-              price: Number(item.price) || 0,
-              category: String(item.category || "Paket Menu"),
-              image: rawImage ? String(rawImage) : "",
-              image_url: item.image_url ? String(item.image_url) : undefined,
-              created_at: item.created_at,
-            };
-          }
+        const mapped: ProductItem[] = (json.data as RawApiProduct[]).map(
+          mapApiProductItem
         );
         setProducts(mapped);
       }
@@ -411,6 +422,7 @@ export default function ManajemenMenuPage() {
 
       setFormImage(dataUrl);
       setImagePreview(dataUrl);
+      setImageRequiredError(false);
       setImageMeta({
         originalSize: originalStr,
         compressedSize: compressedStr,
@@ -439,6 +451,7 @@ export default function ManajemenMenuPage() {
     setFormImage("");
     setImagePreview(null);
     setImageMeta(null);
+    setImageRequiredError(false);
     if (fileInputRef.current) {
       fileInputRef.current.value = "";
     }
@@ -460,6 +473,7 @@ export default function ManajemenMenuPage() {
     setFormImage(rawImg);
     setImagePreview(resolvedDbImg || fallbackImg || null);
     setImageMeta(null);
+    setImageRequiredError(false);
     if (fileInputRef.current) {
       fileInputRef.current.value = "";
     }
@@ -485,10 +499,22 @@ export default function ManajemenMenuPage() {
       showToast("Harga menu harus berupa angka yang valid!", "warning");
       return;
     }
+    if (isCompressing) {
+      showToast("Tunggu proses kompresi gambar selesai terlebih dahulu.", "warning");
+      return;
+    }
 
+    const isEdit = editingId !== null;
+    const hasUploadedOrExistingImage = Boolean(formImage.trim() || (isEdit && imagePreview));
+    if (!hasUploadedOrExistingImage) {
+      setImageRequiredError(true);
+      showToast("Foto menu makanan wajib diunggah!", "warning");
+      return;
+    }
+
+    setImageRequiredError(false);
     setIsSubmitting(true);
     try {
-      const isEdit = editingId !== null;
       const endpoint = isEdit
         ? `${API_BASE_URL}/api/products/${editingId}`
         : `${API_BASE_URL}/api/products`;
@@ -647,6 +673,90 @@ export default function ManajemenMenuPage() {
     setActiveCategory("Semua Menu");
     setActivePage(1);
     showToast("Filter daftar menu telah direset.", "info");
+  };
+
+  // Ubah urutan tampilan menu (naik/turun) dan simpan ke database agar ikut tersinkron ke mobile
+  const handleMoveProduct = async (
+    item: ProductItem,
+    direction: "up" | "down"
+  ) => {
+    if (isReordering) return;
+
+    const currentFilteredIdx = filteredProducts.findIndex(
+      (p) => p.id === item.id
+    );
+    if (currentFilteredIdx === -1) return;
+
+    const targetFilteredIdx =
+      direction === "up" ? currentFilteredIdx - 1 : currentFilteredIdx + 1;
+    if (
+      targetFilteredIdx < 0 ||
+      targetFilteredIdx >= filteredProducts.length
+    ) {
+      return;
+    }
+
+    const targetItem = filteredProducts[targetFilteredIdx];
+    const indexA = products.findIndex((p) => p.id === item.id);
+    const indexB = products.findIndex((p) => p.id === targetItem.id);
+    if (indexA === -1 || indexB === -1) return;
+
+    const previousProducts = products;
+    const nextProducts = [...products];
+    [nextProducts[indexA], nextProducts[indexB]] = [
+      nextProducts[indexB],
+      nextProducts[indexA],
+    ];
+
+    setProducts(nextProducts);
+    setIsReordering(true);
+
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/products/reorder`, {
+        method: "PUT",
+        headers: getAuthHeaders({ "Content-Type": "application/json" }),
+        body: JSON.stringify({
+          orderedIds: nextProducts.map((p) => p.id),
+        }),
+      });
+      const json = await res.json();
+
+      if (res.status === 401 || res.status === 403) {
+        setProducts(previousProducts);
+        showToast(
+          json.message ||
+            "Sesi login / token JWT tidak valid. Silakan login ulang.",
+          "warning"
+        );
+        return;
+      }
+
+      if (res.ok && json.success) {
+        if (Array.isArray(json.data)) {
+          const mapped: ProductItem[] = (json.data as RawApiProduct[]).map(
+            mapApiProductItem
+          );
+          setProducts(mapped);
+        }
+        showToast(
+          `Urutan "${item.name}" berhasil dipindah ${
+            direction === "up" ? "ke atas" : "ke bawah"
+          }.`,
+          "success"
+        );
+      } else {
+        setProducts(previousProducts);
+        showToast(
+          json.message || "Gagal memperbarui urutan menu di server!",
+          "warning"
+        );
+      }
+    } catch {
+      setProducts(previousProducts);
+      showToast("Gagal menghubungi server untuk mengubah urutan menu!", "warning");
+    } finally {
+      setIsReordering(false);
+    }
   };
 
   return (
@@ -953,13 +1063,13 @@ export default function ManajemenMenuPage() {
 
               {/* TABEL DAFTAR MENU */}
               <div className="overflow-x-auto flex-1">
-                <table className="table-fixed w-full min-w-[640px] text-left border-collapse text-xs">
+                <table className="table-fixed w-full min-w-[690px] text-left border-collapse text-xs">
                   <colgroup>
+                    <col className="w-[27%]" />
                     <col className="w-[28%]" />
-                    <col className="w-[31%]" />
-                    <col className="w-[15%]" />
                     <col className="w-[14%]" />
-                    <col className="w-[12%]" />
+                    <col className="w-[13%]" />
+                    <col className="w-[18%]" />
                   </colgroup>
                   <thead>
                     <tr className="border-y border-[#E6DFD2] bg-[#F5F0E6] text-[11px] font-bold text-[#4E5A50] uppercase tracking-wider">
@@ -1001,10 +1111,16 @@ export default function ManajemenMenuPage() {
                         </td>
                       </tr>
                     ) : (
-                      paginatedProducts.map((item) => {
+                      paginatedProducts.map((item, pageIdx) => {
                         const isEditingRow = editingId === item.id;
                         const isPaket =
                           item.category.toLowerCase() === "paket menu";
+                        const filteredIdx =
+                          (currentPage - 1) * ITEMS_PER_PAGE + pageIdx;
+                        const canMoveUp = !isReordering && filteredIdx > 0;
+                        const canMoveDown =
+                          !isReordering &&
+                          filteredIdx < filteredProducts.length - 1;
                         return (
                           <tr
                             key={item.id}
@@ -1083,11 +1199,34 @@ export default function ManajemenMenuPage() {
 
                             {/* AKSI */}
                             <td className="py-3.5 pl-3 pr-4 align-middle whitespace-nowrap">
-                              <div className="flex items-center justify-center gap-1.5">
+                              <div className="flex items-center justify-center gap-1">
+                                <button
+                                  type="button"
+                                  disabled={!canMoveUp}
+                                  onClick={() => handleMoveProduct(item, "up")}
+                                  title="Pindah Ke Atas"
+                                  aria-label={`Pindah ${item.name} ke atas`}
+                                  className="w-7 h-7 rounded-lg border border-[#DDD4C4] bg-[#FAF6EC] hover:bg-[#EAE2D1] hover:border-[#102B1B]/30 text-[#143020] disabled:opacity-35 disabled:pointer-events-none flex items-center justify-center transition cursor-pointer"
+                                >
+                                  <ArrowUp size={13} />
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={!canMoveDown}
+                                  onClick={() =>
+                                    handleMoveProduct(item, "down")
+                                  }
+                                  title="Pindah Ke Bawah"
+                                  aria-label={`Pindah ${item.name} ke bawah`}
+                                  className="w-7 h-7 rounded-lg border border-[#DDD4C4] bg-[#FAF6EC] hover:bg-[#EAE2D1] hover:border-[#102B1B]/30 text-[#143020] disabled:opacity-35 disabled:pointer-events-none flex items-center justify-center transition cursor-pointer"
+                                >
+                                  <ArrowDown size={13} />
+                                </button>
                                 <button
                                   type="button"
                                   onClick={() => handleStartEdit(item)}
                                   title="Edit Menu"
+                                  aria-label={`Edit ${item.name}`}
                                   className="w-7 h-7 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-300 text-[#B45309] flex items-center justify-center transition cursor-pointer"
                                 >
                                   <Edit3 size={13} />
@@ -1096,6 +1235,7 @@ export default function ManajemenMenuPage() {
                                   type="button"
                                   onClick={() => setDeleteTarget(item)}
                                   title="Hapus Menu"
+                                  aria-label={`Hapus ${item.name}`}
                                   className="w-7 h-7 rounded-lg border border-neutral-300 hover:border-red-400 hover:bg-red-50 text-black hover:text-red-600 flex items-center justify-center transition cursor-pointer"
                                 >
                                   <Trash2 size={13} />
@@ -1250,7 +1390,9 @@ export default function ManajemenMenuPage() {
                 <div>
                   <div className="flex items-center justify-between mb-1.5">
                     <label className="text-xs font-semibold text-black flex items-center gap-1.5">
-                      <span>Foto Menu Makanan</span>
+                      <span>
+                        Foto Menu Makanan <span className="text-red-600">*</span>
+                      </span>
                       <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-emerald-100 text-emerald-800 border border-emerald-200">
                         Auto Kompres
                       </span>
@@ -1262,6 +1404,7 @@ export default function ManajemenMenuPage() {
                           setFormImage("");
                           setImagePreview(null);
                           setImageMeta(null);
+                          setImageRequiredError(true);
                           if (fileInputRef.current) fileInputRef.current.value = "";
                         }}
                         className="text-[11px] font-semibold text-red-600 hover:text-red-700 hover:underline cursor-pointer flex items-center gap-1"
@@ -1348,7 +1491,11 @@ export default function ManajemenMenuPage() {
                         const file = e.dataTransfer.files?.[0];
                         if (file) handleImageFileChange(file);
                       }}
-                      className="border-2 border-dashed border-neutral-300 hover:border-[#D97706] hover:bg-amber-50/20 rounded-2xl p-4 text-center cursor-pointer transition flex flex-col items-center justify-center gap-1.5 bg-gray-50/50"
+                      className={`border-2 border-dashed rounded-2xl p-4 text-center cursor-pointer transition flex flex-col items-center justify-center gap-1.5 ${
+                        imageRequiredError
+                          ? "border-red-400 bg-red-50/40 hover:border-red-500"
+                          : "border-neutral-300 hover:border-[#D97706] hover:bg-amber-50/20 bg-gray-50/50"
+                      }`}
                     >
                       <div className="w-10 h-10 rounded-xl bg-amber-100 text-[#D97706] flex items-center justify-center">
                         <UploadCloud size={20} />
@@ -1367,6 +1514,11 @@ export default function ManajemenMenuPage() {
                       </p>
                     </div>
                   )}
+                  {imageRequiredError && !imagePreview && (
+                    <p className="mt-1.5 text-[11px] font-semibold text-red-600">
+                      Foto menu makanan wajib diunggah sebelum menyimpan.
+                    </p>
+                  )}
                 </div>
 
                 <div className="flex items-center gap-2.5 pt-1">
@@ -1384,7 +1536,7 @@ export default function ManajemenMenuPage() {
                   )}
                   <button
                     type="submit"
-                    disabled={isSubmitting}
+                    disabled={isSubmitting || isCompressing}
                     className="flex-1 py-3 bg-[#194528] hover:bg-[#12331D] disabled:opacity-60 text-white font-semibold text-xs sm:text-sm rounded-xl shadow-xs transition cursor-pointer"
                   >
                     {isSubmitting
