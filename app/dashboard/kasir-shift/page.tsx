@@ -736,12 +736,18 @@ export default function KasirShiftPage() {
       chosen = shiftMap[formShift];
     }
 
-    const currentLiveStatus = editingId
-      ? (kasirList.find((c) => c.id === editingId)?.statusLive || "Standby / Rehat")
-      : "Standby / Rehat";
+    const existingKasir = editingId
+      ? kasirList.find((c) => c.id === editingId)
+      : undefined;
+    const currentLiveStatus = existingKasir?.statusLive || "Standby / Rehat";
+    const passkeyChanged = Boolean(
+      existingKasir && (existingKasir.passkey || "123456") !== cleanPasskey
+    );
 
     const statusLive: LiveStatusType = !formIsActive
       ? "Selesai Shift / Off"
+      : passkeyChanged
+      ? "Standby / Rehat"
       : currentLiveStatus;
 
     if (editingId) {
@@ -840,7 +846,11 @@ export default function KasirShiftPage() {
       }
 
       showToast(
-        `Profil kasir ${cleanName} (${editingId}) berhasil diperbarui!`,
+        passkeyChanged && currentLiveStatus === "Aktif Melayani"
+          ? `Passkey kasir ${cleanName} (${editingId}) diperbarui. Sesi aktif kasir otomatis dikeluarkan!`
+          : passkeyChanged
+          ? `Passkey dan profil kasir ${cleanName} (${editingId}) berhasil diperbarui!`
+          : `Profil kasir ${cleanName} (${editingId}) berhasil diperbarui!`,
         "success"
       );
       setEditingId(null);
