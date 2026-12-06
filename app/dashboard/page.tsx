@@ -16,6 +16,7 @@ import {
   isTakeawayOrder,
   printTransactionReceipt,
 } from '@/lib/transactionHelpers';
+import { exportTransactionsToExcel } from '@/lib/exportTransactionsExcel';
 import {
   Printer,
   RotateCcw,
@@ -204,58 +205,17 @@ export default function DashboardPage() {
     }
   };
 
-  // Fungsi Export CSV kompatibel Microsoft Excel (UTF-8 BOM)
+  // Fungsi Export Excel Asli (.xlsx) menggunakan SheetJS untuk seluruh transaksi sesuai filter aktif
   const handleExportExcel = () => {
-    const headers = [
-      'ID Transaksi',
-      'Waktu',
-      'Kasir',
-      'Tipe Pesanan',
-      'Menu/Item',
-      'Catatan',
-      'Metode Bayar',
-      'Subtotal',
-      'Biaya Bungkus',
-      'Pembulatan',
-      'Total',
-      'Status',
-    ];
+    const result = exportTransactionsToExcel(displayedTransactions);
+    if (!result.exported) {
+      showToast('Tidak ada data transaksi pada filter aktif untuk diekspor.');
+      return;
+    }
 
-    const rows = displayedTransactions.map((tx) => [
-      tx.id,
-      `${tx.time} WIB (${tx.date})`,
-      `${tx.cashier} (${tx.terminal})`,
-      getOrderType(tx),
-      `${tx.itemsSummary} (${tx.totalItems} item)`,
-      getTransactionNotes(tx) ?? '-',
-      tx.paymentMethod,
-      formatRupiah(tx.subtotal),
-      formatRupiah(getPackagingFee(tx)),
-      formatSignedRupiah(getRoundingAmount(tx)),
-      formatRupiah(tx.total),
-      tx.status,
-    ]);
-
-    const csvContent =
-      '\uFEFF' +
-      [
-        headers.join(','),
-        ...rows.map((row) =>
-          row.map((val) => `"${String(val).replace(/"/g, '""')}"`).join(',')
-        ),
-      ].join('\r\n');
-
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.setAttribute('download', `Laporan_Transaksi_PrekDuaDara.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
-
-    showToast('Laporan transaksi berhasil diunduh!');
+    showToast(
+      `Berhasil mengekspor ${result.count} transaksi ke file Excel (.xlsx)!`
+    );
   };
 
   return (
