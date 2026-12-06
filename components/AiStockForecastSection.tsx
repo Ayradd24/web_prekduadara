@@ -6,6 +6,7 @@ import {
   AlertTriangle,
   Check,
   ChevronDown,
+  Copy,
   Loader2,
   ShoppingCart,
   X,
@@ -189,6 +190,42 @@ function formatQty(val: number, unit: string): string {
   return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1);
 }
 
+async function copyTextToClipboard(text: string): Promise<boolean> {
+  if (
+    typeof navigator !== "undefined" &&
+    navigator.clipboard &&
+    typeof navigator.clipboard.writeText === "function"
+  ) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      // Fallback ke document.execCommand('copy')
+    }
+  }
+
+  if (typeof document === "undefined") return false;
+  const textarea = document.createElement("textarea");
+  textarea.value = text;
+  textarea.setAttribute("readonly", "");
+  textarea.style.position = "fixed";
+  textarea.style.left = "-9999px";
+  textarea.style.opacity = "0";
+  document.body.appendChild(textarea);
+  textarea.focus();
+  textarea.select();
+
+  let copied = false;
+  try {
+    copied = document.execCommand("copy");
+  } catch {
+    copied = false;
+  } finally {
+    document.body.removeChild(textarea);
+  }
+  return copied;
+}
+
 export default function AiStockForecastSection({
   onApplyRecommendedPo,
   onForecastUpdate,
@@ -318,7 +355,8 @@ export default function AiStockForecastSection({
         (item) =>
           item.isUrgentUnder2Days ||
           item.estimatedDaysLeft < 2 ||
-          item.currentStock <= item.minStock * 0.5
+          item.urgencyLevel === "KRITIS" ||
+          item.currentStock <= item.minStock
       ),
     [forecast]
   );
@@ -343,6 +381,43 @@ export default function AiStockForecastSection({
       }
     });
     onApplyRecommendedPo(poMap);
+  };
+
+  const handleCopyShoppingList = async () => {
+    if (urgentItems.length === 0) {
+      onNotify?.("Seluruh stok bahan baku saat ini masih aman.");
+      return;
+    }
+
+    const now = new Date();
+    const dd = String(now.getDate()).padStart(2, "0");
+    const mm = String(now.getMonth() + 1).padStart(2, "0");
+    const yyyy = now.getFullYear();
+    const dateStr = `${dd}/${mm}/${yyyy}`;
+
+    const itemLines = urgentItems.map((item, idx) => {
+      const buyQty = Math.max(item.minStock - item.currentStock, 1);
+      const buyStr = formatQty(buyQty, item.unit);
+      const stockStr = formatQty(item.currentStock, item.unit);
+      const safeStr = formatQty(item.minStock, item.unit);
+      return `${idx + 1}. ${item.name} — Beli: ${buyStr} ${item.unit} (Sisa: ${stockStr} ${item.unit} / Aman: ${safeStr} ${item.unit})`;
+    });
+
+    const shoppingListText = [
+      "*DAFTAR BELANJA STOK - GEPREK 2 SAUDARA*",
+      `Tanggal: ${dateStr}`,
+      "",
+      ...itemLines,
+      "",
+      "Mohon konfirmasi ketersediaan stok. Terima kasih.",
+    ].join("\n");
+
+    const copied = await copyTextToClipboard(shoppingListText);
+    if (copied) {
+      onNotify?.("Daftar belanja berhasil disalin ke clipboard!");
+    } else {
+      onNotify?.("Gagal menyalin daftar belanja ke clipboard.");
+    }
   };
 
   const activeMeta = forecast?.activeTrendMeta;
@@ -617,11 +692,11 @@ export default function AiStockForecastSection({
                   <div className="flex flex-wrap items-center gap-2 shrink-0 self-end lg:self-center">
                     <button
                       type="button"
-                      onClick={handleTriggerSmartPo}
+                      onClick={() => void handleCopyShoppingList()}
                       className="h-8 px-3.5 rounded-xl bg-[#DC2626] hover:bg-[#B91C1C] text-white text-xs font-semibold flex items-center gap-1.5 shadow-2xs transition cursor-pointer whitespace-nowrap"
                     >
-                      <ShoppingCart size={13} />
-                      <span>Muat ke Form PO</span>
+                      <Copy size={13} />
+                      <span>Salin Daftar Belanja</span>
                     </button>
                     <button
                       type="button"
