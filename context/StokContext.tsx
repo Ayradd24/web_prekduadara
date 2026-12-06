@@ -6,7 +6,14 @@ import { API_BASE_URL, getAuthHeaders } from '@/lib/api';
 export interface StokItem {
   id: string;
   name: string;
-  category: 'Bahan Baku' | 'Bumbu & Sambal' | 'Minuman';
+  category:
+    | 'Bahan Baku'
+    | 'Protein & Unggas'
+    | 'Bumbu & Sambal'
+    | 'Tepung & Minyak'
+    | 'Minuman & Pelengkap'
+    | 'Kemasan / Box'
+    | 'Minuman';
   stock: number;
   unit: string;
   minStock: number;
@@ -71,10 +78,29 @@ const initialStok: StokItem[] = [
 interface RawStockItem {
   id: string | number;
   name: string;
+  category?: string | null;
+  kategori?: string | null;
   stock: number | string;
   unit?: string;
   minStock?: number | string;
   status?: string;
+}
+
+function resolveStokCategory(item: RawStockItem): StokItem['category'] {
+  const raw = String(item.category ?? item.kategori ?? '').trim();
+  const lower = raw.toLowerCase();
+  if (lower === 'protein & unggas') return 'Protein & Unggas';
+  if (lower === 'bumbu & sambal') return 'Bumbu & Sambal';
+  if (lower === 'tepung & minyak') return 'Tepung & Minyak';
+  if (lower === 'minuman & pelengkap') return 'Minuman & Pelengkap';
+  if (lower === 'kemasan / box') return 'Kemasan / Box';
+  if (lower === 'minuman') return 'Minuman';
+  if (lower === 'bahan baku') return 'Bahan Baku';
+
+  const nameLower = item.name.toLowerCase();
+  if (nameLower.includes('cabai')) return 'Bumbu & Sambal';
+  if (nameLower.includes('teh')) return 'Minuman';
+  return 'Bahan Baku';
 }
 
 const StokContext = createContext<StokContextType | undefined>(undefined);
@@ -95,11 +121,7 @@ export function StokProvider({ children }: { children: React.ReactNode }) {
             return {
               id: String(item.id),
               name: item.name,
-              category: item.name.toLowerCase().includes('cabai')
-                ? 'Bumbu & Sambal'
-                : item.name.toLowerCase().includes('teh')
-                ? 'Minuman'
-                : 'Bahan Baku',
+              category: resolveStokCategory(item),
               stock: stockNum,
               unit: item.unit || 'kg',
               minStock: Number(item.minStock) || 10,

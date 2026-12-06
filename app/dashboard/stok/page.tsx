@@ -85,7 +85,160 @@ export interface MutationLog {
 
 const ITEMS_PER_PAGE = 10;
 const STOCK_LOGS_STORAGE_KEY = "prekduadara_stock_logs_v1";
+const STOCK_CATEGORY_OVERRIDES_KEY = "prekduadara_stock_category_overrides_v1";
 const MAX_STOCK_LOGS = 100;
+
+const INVENTORY_CATEGORIES: readonly FilterTabCategory[] = [
+  "Protein & Unggas",
+  "Bumbu & Sambal",
+  "Tepung & Minyak",
+  "Minuman & Pelengkap",
+  "Kemasan / Box",
+] as const;
+
+const CATEGORY_VISUAL_DEFAULTS: Record<
+  FilterTabCategory,
+  { supplier: string; unitPrice: number; icon: string; iconBg: string }
+> = {
+  "Protein & Unggas": {
+    supplier: "Supplier: Sentral Protein & Unggas",
+    unitPrice: 30000,
+    icon: "🍗",
+    iconBg: "bg-amber-50 border-amber-200",
+  },
+  "Bumbu & Sambal": {
+    supplier: "Supplier: Pasar Induk & Rempah",
+    unitPrice: 25000,
+    icon: "🌶️",
+    iconBg: "bg-red-50 border-red-200",
+  },
+  "Tepung & Minyak": {
+    supplier: "Supplier: Distributor Bahan Kering",
+    unitPrice: 20000,
+    icon: "🌾",
+    iconBg: "bg-yellow-50 border-yellow-200",
+  },
+  "Minuman & Pelengkap": {
+    supplier: "Supplier: Grosir Minuman & Pelengkap",
+    unitPrice: 15000,
+    icon: "🧋",
+    iconBg: "bg-emerald-50 border-emerald-200",
+  },
+  "Kemasan / Box": {
+    supplier: "Supplier: Sentral Mitra Operasional",
+    unitPrice: 2000,
+    icon: "📦",
+    iconBg: "bg-amber-50 border-amber-200",
+  },
+};
+
+function normalizeInventoryCategory(
+  raw?: string | null
+): FilterTabCategory | null {
+  if (typeof raw !== "string") return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  const lower = trimmed.toLowerCase();
+
+  const exact = INVENTORY_CATEGORIES.find(
+    (cat) => cat.toLowerCase() === lower
+  );
+  if (exact) return exact;
+
+  if (lower.includes("minuman") || lower.includes("drink")) {
+    return "Minuman & Pelengkap";
+  }
+  if (lower.includes("protein") || lower.includes("unggas")) {
+    return "Protein & Unggas";
+  }
+  if (lower.includes("tepung") || lower.includes("minyak")) {
+    return "Tepung & Minyak";
+  }
+  if (lower.includes("kemasan") || lower.includes("box")) {
+    return "Kemasan / Box";
+  }
+  if (lower.includes("bumbu") || lower.includes("sambal")) {
+    return "Bumbu & Sambal";
+  }
+
+  return null;
+}
+
+interface StockCategoryOverrideStore {
+  byId: Record<string, FilterTabCategory>;
+  byName: Record<string, FilterTabCategory>;
+}
+
+function readStockCategoryOverrides(): StockCategoryOverrideStore {
+  if (typeof window === "undefined") {
+    return { byId: {}, byName: {} };
+  }
+  try {
+    const raw = localStorage.getItem(STOCK_CATEGORY_OVERRIDES_KEY);
+    if (!raw) return { byId: {}, byName: {} };
+    const parsed = JSON.parse(raw) as Partial<StockCategoryOverrideStore>;
+    return {
+      byId:
+        parsed && typeof parsed.byId === "object" && parsed.byId
+          ? parsed.byId
+          : {},
+      byName:
+        parsed && typeof parsed.byName === "object" && parsed.byName
+          ? parsed.byName
+          : {},
+    };
+  } catch {
+    return { byId: {}, byName: {} };
+  }
+}
+
+function saveStockCategoryOverride(
+  id: string | number | undefined | null,
+  name: string,
+  category: FilterTabCategory
+) {
+  if (typeof window === "undefined") return;
+  try {
+    const store = readStockCategoryOverrides();
+    if (id !== undefined && id !== null && String(id).trim() !== "") {
+      store.byId[String(id)] = category;
+    }
+    const cleanName = name.trim().toLowerCase();
+    if (cleanName) {
+      store.byName[cleanName] = category;
+    }
+    localStorage.setItem(STOCK_CATEGORY_OVERRIDES_KEY, JSON.stringify(store));
+  } catch {
+    // Abaikan jika localStorage tidak tersedia
+  }
+}
+
+function removeStockCategoryOverride(id: string | number, name: string) {
+  if (typeof window === "undefined") return;
+  try {
+    const store = readStockCategoryOverrides();
+    delete store.byId[String(id)];
+    const cleanName = name.trim().toLowerCase();
+    if (cleanName) {
+      delete store.byName[cleanName];
+    }
+    localStorage.setItem(STOCK_CATEGORY_OVERRIDES_KEY, JSON.stringify(store));
+  } catch {
+    // Abaikan jika localStorage tidak tersedia
+  }
+}
+
+function getSavedStockCategoryOverride(
+  id: string | number,
+  name: string
+): FilterTabCategory | null {
+  const store = readStockCategoryOverrides();
+  const byIdVal = store.byId[String(id)];
+  if (byIdVal) return normalizeInventoryCategory(byIdVal);
+  const byNameVal = store.byName[name.trim().toLowerCase()];
+  if (byNameVal) return normalizeInventoryCategory(byNameVal);
+  return null;
+}
 const INTEGER_STOCK_UNITS = [
   "pcs",
   "box",
@@ -381,6 +534,8 @@ function getStockMetadata(name: string, id: string | number): StockMetadataEntry
 function mapBackendStockToInventory(item: {
   id: string | number;
   name: string;
+  category?: string | null;
+  kategori?: string | null;
   stock: number | string;
   unit?: string;
   minStock?: number | string;
@@ -388,27 +543,53 @@ function mapBackendStockToInventory(item: {
   status?: string;
 }): InventoryDetailItem {
   const meta = getStockMetadata(item.name, item.id);
+  const sku = `STK-${String(item.id).padStart(2, "0")}`;
+  const backendCategory = normalizeInventoryCategory(
+    item.category ?? item.kategori
+  );
+  const savedCategory = getSavedStockCategoryOverride(item.id, item.name);
+  const explicitCategory = backendCategory ?? savedCategory;
+
+  const isSeededStock =
+    Boolean(STOCK_METADATA_BY_NAME[item.name.trim().toLowerCase()]) ||
+    Boolean(STOCK_METADATA_BY_SKU[sku]);
+  const visualFallback = explicitCategory
+    ? CATEGORY_VISUAL_DEFAULTS[explicitCategory]
+    : null;
+
+  const resolvedCategory: InventoryCategory = explicitCategory ?? meta.category;
+  const resolvedFilterTab: FilterTabCategory =
+    explicitCategory ?? meta.filterTab;
+  const resolvedSupplier =
+    !isSeededStock && visualFallback ? visualFallback.supplier : meta.supplier;
+  const resolvedUnitPrice =
+    !isSeededStock && visualFallback ? visualFallback.unitPrice : meta.unitPrice;
+  const resolvedIcon =
+    !isSeededStock && visualFallback ? visualFallback.icon : meta.icon;
+  const resolvedIconBg =
+    !isSeededStock && visualFallback ? visualFallback.iconBg : meta.iconBg;
+
   const stockVal = Number(item.stock) || 0;
   const safetyVal = Number(item.minStock ?? item.min_stock) || 10;
   const metrics = computeStockMetrics(stockVal, safetyVal);
   return {
     id: String(item.id),
-    sku: `STK-${String(item.id).padStart(2, "0")}`,
+    sku,
     name: item.name,
-    supplier: meta.supplier,
-    category: meta.category,
-    filterTab: meta.filterTab,
+    supplier: resolvedSupplier,
+    category: resolvedCategory,
+    filterTab: resolvedFilterTab,
     stock: stockVal,
     unit: item.unit || "kg",
     safetyStock: safetyVal,
     safetyUnit: item.unit || "kg",
-    unitPrice: meta.unitPrice,
+    unitPrice: resolvedUnitPrice,
     priceUnit: "/" + (item.unit || "kg"),
     status: metrics.status,
     pct: metrics.pct,
     daysLeft: metrics.daysLeft,
-    icon: meta.icon,
-    iconBg: meta.iconBg,
+    icon: resolvedIcon,
+    iconBg: resolvedIconBg,
   };
 }
 
@@ -453,7 +634,7 @@ export default function StokPage() {
   const [showAddModal, setShowAddModal] = useState(false);
   const [newItemName, setNewItemName] = useState("");
   const [newItemCategory, setNewItemCategory] =
-    useState<InventoryCategory>("Bumbu & Sambal");
+    useState<FilterTabCategory>("Protein & Unggas");
   const [newItemStock, setNewItemStock] = useState("");
   const [newItemUnit, setNewItemUnit] = useState("kg");
   const [newItemSafety, setNewItemSafety] = useState("");
@@ -942,11 +1123,14 @@ export default function StokPage() {
     }
 
     try {
+      const selectedCategory: FilterTabCategory = newItemCategory;
       const res = await fetch(`${API_BASE_URL}/api/stocks`, {
         method: "POST",
         headers: getAuthHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify({
           name: cleanName,
+          category: selectedCategory,
+          kategori: selectedCategory,
           stock: initStock,
           unit: newItemUnit,
           minStock: safetyVal,
@@ -954,22 +1138,25 @@ export default function StokPage() {
       });
       const json = await res.json();
       if (json.success) {
+        const createdId = json.data?.id ?? json.id;
+        saveStockCategoryOverride(createdId, cleanName, selectedCategory);
         const nowStr = new Date().toTimeString().slice(0, 5) + " WIB";
         appendMutationLog({
           id: createMutationLogId("NEW"),
           title: `${cleanName.split(" ").slice(0, 3).join(" ")} • +${formatStockQty(initStock, newItemUnit)} ${newItemUnit}`,
-          subtitle: `Stok awal bahan baku baru (${newItemCategory}) • Gerai Utama`,
+          subtitle: `Stok awal bahan baku baru (${selectedCategory}) • Gerai Utama`,
           time: nowStr,
           type: "in",
         });
         await loadStocksFromDB();
         await fetchStocks();
         setNewItemName("");
+        setNewItemCategory("Protein & Unggas");
         setNewItemStock("");
         setNewItemSafety("");
         setShowAddModal(false);
         showToast(
-          `Bahan baku "${cleanName}" berhasil ditambahkan ke database!`
+          `Bahan baku "${cleanName}" (${selectedCategory}) berhasil ditambahkan ke database!`
         );
       } else {
         showToast(json.message || "Gagal menambah bahan ke database!");
@@ -995,6 +1182,7 @@ export default function StokPage() {
       });
       const json = await res.json();
       if (json.success) {
+        removeStockCategoryOverride(item.id, item.name);
         await loadStocksFromDB();
         await fetchStocks();
         showToast(`Bahan baku ${item.name} berhasil dihapus dari database!`);
@@ -1592,17 +1780,15 @@ export default function StokPage() {
                 <select
                   value={newItemCategory}
                   onChange={(e) =>
-                    setNewItemCategory(e.target.value as InventoryCategory)
+                    setNewItemCategory(e.target.value as FilterTabCategory)
                   }
                   className="w-full border border-neutral-400 rounded-xl px-3.5 py-2 text-xs sm:text-sm font-medium text-black bg-white focus:outline-none focus:border-[#D97706] cursor-pointer"
                 >
-                  <option value="Protein & Unggas">Protein &amp; Unggas</option>
-                  <option value="Bumbu & Sambal">Bumbu &amp; Sambal</option>
-                  <option value="Tepung & Minyak">Tepung &amp; Minyak</option>
-                  <option value="Minuman & Pelengkap">
-                    Minuman &amp; Pelengkap
-                  </option>
-                  <option value="Kemasan / Box">Kemasan / Box</option>
+                  {INVENTORY_CATEGORIES.map((categoryOption) => (
+                    <option key={categoryOption} value={categoryOption}>
+                      {categoryOption}
+                    </option>
+                  ))}
                 </select>
               </div>
 
@@ -1956,16 +2142,7 @@ export default function StokPage() {
 
             {/* CATEGORY TABS */}
             <div className="print:hidden flex items-center gap-1.5 flex-wrap pb-2.5 text-[11px] font-semibold border-b border-[#EDE7DA]">
-              {(
-                [
-                  "Semua Bahan",
-                  "Protein & Unggas",
-                  "Bumbu & Sambal",
-                  "Tepung & Minyak",
-                  "Minuman & Pelengkap",
-                  "Kemasan / Box",
-                ] as const
-              ).map((cat) => {
+              {(["Semua Bahan", ...INVENTORY_CATEGORIES] as const).map((cat) => {
                 const count =
                   cat === "Semua Bahan"
                     ? inventory.length
