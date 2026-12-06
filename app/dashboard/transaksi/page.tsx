@@ -557,7 +557,7 @@ export default function TransaksiPage() {
       return true;
     });
   }, [filteredTransactions, selectedPeriod, selectedBranch, appliedCustomRange]);
-  const ITEMS_PER_PAGE = 5;
+  const ITEMS_PER_PAGE = 20;
   const totalPages = Math.max(
     1,
     Math.ceil(displayedTransactions.length / ITEMS_PER_PAGE)
@@ -1194,6 +1194,7 @@ export default function TransaksiPage() {
       return;
     }
     setAppliedCustomRange({ start: customStartDate, end: customEndDate });
+    setCurrentPage(1);
     const [sY, sM, sD] = customStartDate.split("-").map(Number);
     const [eY, eM, eD] = customEndDate.split("-").map(Number);
     const daysCount = Math.max(
@@ -2804,7 +2805,7 @@ export default function TransaksiPage() {
               <button
                 type="button"
                 disabled={activePage <= 1}
-                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                onClick={() => setCurrentPage(Math.max(1, activePage - 1))}
                 className="px-3.5 py-1.5 border border-[#DDD4C4] rounded-lg text-[#143020] font-medium hover:bg-[#F5F0E6] disabled:opacity-40 disabled:pointer-events-none transition cursor-pointer"
               >
                 Sebelumnya
@@ -2829,7 +2830,7 @@ export default function TransaksiPage() {
                 type="button"
                 disabled={activePage >= totalPages}
                 onClick={() =>
-                  setCurrentPage((p) => Math.min(totalPages, p + 1))
+                  setCurrentPage(Math.min(totalPages, activePage + 1))
                 }
                 className="px-3.5 py-1.5 border border-[#DDD4C4] rounded-lg text-[#143020] font-semibold hover:bg-[#F5F0E6] disabled:opacity-40 disabled:pointer-events-none transition cursor-pointer"
               >

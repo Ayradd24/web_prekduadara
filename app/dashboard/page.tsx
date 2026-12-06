@@ -31,7 +31,7 @@ import {
   Calendar,
 } from 'lucide-react';
 
-const ITEMS_PER_PAGE = 5;
+const ITEMS_PER_PAGE = 20;
 
 export default function DashboardPage() {
   const { user } = useAuth();
@@ -963,7 +963,7 @@ export default function DashboardPage() {
               <button
                 type="button"
                 disabled={activePage <= 1}
-                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                onClick={() => setCurrentPage(Math.max(1, activePage - 1))}
                 className="px-3.5 py-1.5 border border-[#DDD4C4] rounded-lg text-[#143020] font-medium hover:bg-[#F5F0E6] disabled:opacity-40 disabled:pointer-events-none transition cursor-pointer"
               >
                 Sebelumnya
@@ -984,7 +984,7 @@ export default function DashboardPage() {
               <button
                 type="button"
                 disabled={activePage >= totalPages}
-                onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                onClick={() => setCurrentPage(Math.min(totalPages, activePage + 1))}
                 className="px-3.5 py-1.5 border border-[#DDD4C4] rounded-lg text-[#143020] font-semibold hover:bg-[#F5F0E6] disabled:opacity-40 disabled:pointer-events-none transition cursor-pointer"
               >
                 Selanjutnya
