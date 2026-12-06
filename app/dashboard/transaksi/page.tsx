@@ -432,8 +432,6 @@ export default function TransaksiPage() {
     setFilterPayment,
     filterTerminal,
     setFilterTerminal,
-    filterStatus,
-    setFilterStatus,
     resetFilters,
   } = useTransactions();
 
@@ -2555,28 +2553,6 @@ export default function TransaksiPage() {
                 <option value="Semua">Semua Pembayaran</option>
                 <option value="Tunai">Tunai (Cash)</option>
                 <option value="QRIS">QRIS</option>
-              </select>
-              <ChevronDown
-                size={14}
-                className="pointer-events-none absolute right-3 text-[#4F5B51]"
-              />
-            </div>
-            <div className="relative inline-flex items-center shrink-0">
-              <select
-                value={filterStatus}
-                onChange={(e) => {
-                  setFilterStatus(e.target.value);
-                  setCurrentPage(1);
-                }}
-                className={`appearance-none w-[142px] shrink-0 truncate bg-[#FEFCF8] border rounded-full pl-4 pr-8 py-2.5 text-xs font-semibold text-[#143020] cursor-pointer focus:outline-none focus:border-[#DF7B17] transition ${
-                  filterStatus !== "Semua"
-                    ? "border-[#DF9132]"
-                    : "border-[#E0D8C9] hover:border-[#CBBFA9]"
-                }`}
-              >
-                <option value="Semua">Semua Status</option>
-                <option value="Berhasil">Berhasil</option>
-                <option value="Batal">Batal</option>
               </select>
               <ChevronDown
                 size={14}

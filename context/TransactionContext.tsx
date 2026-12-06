@@ -67,8 +67,6 @@ interface TransactionContextType {
   setFilterPayment: (p: string) => void;
   filterTerminal: string;
   setFilterTerminal: (t: string) => void;
-  filterStatus: string;
-  setFilterStatus: (s: string) => void;
   resetFilters: () => void;
   addTransaction: (tx: Omit<Transaction, 'id' | 'time' | 'date'>) => void;
   addSimulatedTransaction: () => void;
@@ -339,13 +337,11 @@ export function TransactionProvider({ children }: { children: React.ReactNode })
   const [searchQuery, setSearchQuery] = useState('');
   const [filterPayment, setFilterPayment] = useState('Semua');
   const [filterTerminal, setFilterTerminal] = useState('Semua');
-  const [filterStatus, setFilterStatus] = useState('Semua');
 
   const resetFilters = () => {
     setSearchQuery('');
     setFilterPayment('Semua');
     setFilterTerminal('Semua');
-    setFilterStatus('Semua');
   };
 
   const addTransaction = (newTx: Omit<Transaction, 'id' | 'time' | 'date'>) => {
@@ -433,12 +429,9 @@ export function TransactionProvider({ children }: { children: React.ReactNode })
         tx.terminal.toLowerCase().includes(filterTerminal.toLowerCase()) ||
         tx.cashier.toLowerCase().includes(filterTerminal.toLowerCase());
 
-      const matchStatus =
-        filterStatus === 'Semua' || tx.status === filterStatus;
-
-      return matchSearch && matchPayment && matchTerminal && matchStatus;
+      return matchSearch && matchPayment && matchTerminal;
     });
-  }, [transactions, searchQuery, filterPayment, filterTerminal, filterStatus]);
+  }, [transactions, searchQuery, filterPayment, filterTerminal]);
 
   // Statistik Otomatis Hari Ini (Reset ke 0 saat berganti hari)
   const todayStats = useMemo(() => {
@@ -535,8 +528,6 @@ export function TransactionProvider({ children }: { children: React.ReactNode })
         setFilterPayment,
         filterTerminal,
         setFilterTerminal,
-        filterStatus,
-        setFilterStatus,
         resetFilters,
         addTransaction,
         addSimulatedTransaction,
