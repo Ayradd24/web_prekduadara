@@ -22,7 +22,7 @@ import {
   X,
 } from "lucide-react";
 
-type MenuCategory = "Paket Menu" | "Tambahan";
+type MenuCategory = "Paket Menu" | "Tambahan" | "Minuman";
 type CategoryFilterTab = "Semua Menu" | MenuCategory;
 
 interface ProductItem {
@@ -465,8 +465,13 @@ export default function ManajemenMenuPage() {
 
     setEditingId(item.id);
     setFormName(item.name);
+    const normalizedCat = item.category.trim().toLowerCase();
     setFormCategory(
-      item.category.toLowerCase() === "tambahan" ? "Tambahan" : "Paket Menu"
+      normalizedCat === "minuman"
+        ? "Minuman"
+        : normalizedCat === "tambahan"
+          ? "Tambahan"
+          : "Paket Menu"
     );
     setFormPrice(String(item.price));
     setFormDescription(item.description || "");
@@ -1033,7 +1038,7 @@ export default function ManajemenMenuPage() {
               {/* CATEGORY TABS */}
               <div className="flex items-center gap-1.5 flex-wrap pb-3 text-[11px] font-semibold border-b border-[#EDE7DA]">
                 {(
-                  ["Semua Menu", "Paket Menu", "Tambahan"] as const
+                  ["Semua Menu", "Paket Menu", "Tambahan", "Minuman"] as const
                 ).map((cat) => {
                   const count =
                     cat === "Semua Menu"
@@ -1113,8 +1118,15 @@ export default function ManajemenMenuPage() {
                     ) : (
                       paginatedProducts.map((item, pageIdx) => {
                         const isEditingRow = editingId === item.id;
-                        const isPaket =
-                          item.category.toLowerCase() === "paket menu";
+                        const normalizedCategory = item.category
+                          .trim()
+                          .toLowerCase();
+                        const categoryBadgeClass =
+                          normalizedCategory === "paket menu"
+                            ? "bg-emerald-50 text-[#2D452B] border-emerald-300"
+                            : normalizedCategory === "minuman"
+                              ? "bg-sky-50 text-sky-800 border-sky-300"
+                              : "bg-amber-50 text-[#B45309] border-amber-300";
                         const filteredIdx =
                           (currentPage - 1) * ITEMS_PER_PAGE + pageIdx;
                         const canMoveUp = !isReordering && filteredIdx > 0;
@@ -1182,11 +1194,7 @@ export default function ManajemenMenuPage() {
                             {/* KATEGORI */}
                             <td className="py-3.5 px-3 align-middle text-center whitespace-nowrap">
                               <span
-                                className={`inline-block px-2.5 py-1 rounded-full text-[10px] font-semibold uppercase tracking-wide border ${
-                                  isPaket
-                                    ? "bg-emerald-50 text-[#2D452B] border-emerald-300"
-                                    : "bg-amber-50 text-[#B45309] border-amber-300"
-                                }`}
+                                className={`inline-block px-2.5 py-1 rounded-full text-[10px] font-semibold uppercase tracking-wide border ${categoryBadgeClass}`}
                               >
                                 {item.category}
                               </span>
@@ -1342,6 +1350,7 @@ export default function ManajemenMenuPage() {
                   >
                     <option value="Paket Menu">Paket Menu</option>
                     <option value="Tambahan">Tambahan</option>
+                    <option value="Minuman">Minuman</option>
                   </select>
                 </div>
 
