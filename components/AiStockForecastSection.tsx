@@ -239,7 +239,6 @@ export default function AiStockForecastSection({
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [showAllRows, setShowAllRows] = useState<boolean>(false);
-  const [isAlertDismissed, setIsAlertDismissed] = useState<boolean>(false);
   const [isSimMenuOpen, setIsSimMenuOpen] = useState<boolean>(false);
   const onForecastUpdateRef = useRef(onForecastUpdate);
   const forceNextFetchRef = useRef<boolean>(false);
@@ -279,7 +278,6 @@ export default function AiStockForecastSection({
       forceRefresh = false
     ) => {
       setIsLoading(true);
-      setIsAlertDismissed(false);
       setErrorMsg(null);
       try {
         const params = new URLSearchParams();
@@ -665,7 +663,7 @@ export default function AiStockForecastSection({
         ) : forecast ? (
           <>
             {/* LAPISAN 3 — BANNER PERINGATAN DINI TERPADU (< 2 HARI ATAU <= BATAS AMAN) */}
-            {urgentItems.length > 0 && !isAlertDismissed && (
+            {urgentItems.length > 0 && (
               <div
                 className={`bg-[#FFF5F5] border border-red-300 rounded-xl p-4 flex flex-col gap-3.5 transition-opacity duration-200 ${
                   isLoading
@@ -697,18 +695,6 @@ export default function AiStockForecastSection({
                     >
                       <Copy size={13} />
                       <span>Salin Daftar Belanja</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setIsAlertDismissed(true);
-                        onNotify?.(
-                          "Peringatan PO ditandai sudah dipesan ke supplier!"
-                        );
-                      }}
-                      className="h-8 px-3.5 rounded-xl bg-white hover:bg-neutral-50 border border-neutral-400 text-black text-xs font-semibold transition cursor-pointer whitespace-nowrap"
-                    >
-                      Tandai Sudah Dipesan
                     </button>
                   </div>
                 </div>
