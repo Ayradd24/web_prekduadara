@@ -76,6 +76,139 @@ const ROUNDING_OPTIONS: RoundingOption[] = [
 
 const STORAGE_KEY = "prekduadara_store_settings_v1";
 
+function parseBackendBoolean(value: unknown, fallback: boolean): boolean {
+  if (value === undefined || value === null) return fallback;
+  if (typeof value === "boolean") return value;
+  if (typeof value === "number") return value !== 0;
+  if (typeof value === "string") {
+    const normalized = value.trim().toLowerCase();
+    if (["true", "1", "yes", "on", "aktif"].includes(normalized)) return true;
+    if (["false", "0", "no", "off", "nonaktif", ""].includes(normalized)) {
+      return false;
+    }
+  }
+  return fallback;
+}
+
+function pickString(value: unknown, fallback: string): string {
+  if (typeof value === "string" && value.trim() !== "") return value;
+  if (typeof value === "number" && Number.isFinite(value)) return String(value);
+  return fallback;
+}
+
+function mergeBackendSettings(
+  base: BranchStoreSettings,
+  d: Record<string, unknown>
+): BranchStoreSettings {
+  return {
+    ...base,
+    namaWarung: pickString(d.namaWarung ?? d.nama_warung, base.namaWarung),
+    slogan: pickString(d.slogan, base.slogan),
+    alamat: pickString(d.alamat, base.alamat),
+    whatsapp: pickString(d.whatsapp, base.whatsapp),
+    emailResto: pickString(d.emailResto ?? d.email_resto, base.emailResto),
+    nib: pickString(d.nib, base.nib),
+    jamBukaWeekday: pickString(
+      d.jamBukaWeekday ?? d.jam_buka_weekday,
+      base.jamBukaWeekday
+    ),
+    jamTutupWeekday: pickString(
+      d.jamTutupWeekday ?? d.jam_tutup_weekday,
+      base.jamTutupWeekday
+    ),
+    jamBukaWeekend: pickString(
+      d.jamBukaWeekend ?? d.jam_buka_weekend,
+      base.jamBukaWeekend
+    ),
+    jamTutupWeekend: pickString(
+      d.jamTutupWeekend ?? d.jam_tutup_weekend,
+      base.jamTutupWeekend
+    ),
+    autoCloseKasir: parseBackendBoolean(
+      d.autoCloseKasir ?? d.auto_close_kasir,
+      base.autoCloseKasir
+    ),
+    istirahatSore: parseBackendBoolean(
+      d.istirahatSore ?? d.istirahat_sore,
+      base.istirahatSore
+    ),
+    biayaKemasan: pickString(
+      d.biayaKemasan ?? d.biaya_kemasan,
+      base.biayaKemasan
+    ),
+    aturanPembulatan:
+      ((d.aturanPembulatan ?? d.aturan_pembulatan) as RoundingOption) ||
+      base.aturanPembulatan,
+    cetakLogo: parseBackendBoolean(d.cetakLogo ?? d.cetak_logo, base.cetakLogo),
+    cetakAlamat: parseBackendBoolean(
+      d.cetakAlamat ?? d.cetak_alamat,
+      base.cetakAlamat
+    ),
+    nomorAntrianBesar: parseBackendBoolean(
+      d.nomorAntrianBesar ?? d.nomor_antrian_besar,
+      base.nomorAntrianBesar
+    ),
+    kodeQrisDinamis: parseBackendBoolean(
+      d.kodeQrisDinamis ?? d.kode_qris_dinamis,
+      base.kodeQrisDinamis
+    ),
+    cetakDetailPedas: parseBackendBoolean(
+      d.cetakDetailPedas ?? d.cetak_detail_pedas,
+      base.cetakDetailPedas
+    ),
+    pesanFooter: pickString(d.pesanFooter ?? d.pesan_footer, base.pesanFooter),
+    autoPrintLunas: parseBackendBoolean(
+      d.autoPrintLunas ?? d.auto_print_lunas,
+      base.autoPrintLunas
+    ),
+    channelTunai: parseBackendBoolean(
+      d.channelTunai ?? d.channel_tunai,
+      base.channelTunai
+    ),
+    channelQris: parseBackendBoolean(
+      d.channelQris ?? d.channel_qris,
+      base.channelQris
+    ),
+    channelEdc: parseBackendBoolean(
+      d.channelEdc ?? d.channel_edc,
+      base.channelEdc
+    ),
+    channelOjol: parseBackendBoolean(
+      d.channelOjol ?? d.channel_ojol,
+      base.channelOjol
+    ),
+  };
+}
+
+function buildSettingsPayload(config: BranchStoreSettings) {
+  return {
+    namaWarung: config.namaWarung,
+    slogan: config.slogan,
+    alamat: config.alamat,
+    whatsapp: config.whatsapp,
+    emailResto: config.emailResto,
+    nib: config.nib,
+    jamBukaWeekday: config.jamBukaWeekday,
+    jamTutupWeekday: config.jamTutupWeekday,
+    jamBukaWeekend: config.jamBukaWeekend,
+    jamTutupWeekend: config.jamTutupWeekend,
+    autoCloseKasir: config.autoCloseKasir,
+    istirahatSore: config.istirahatSore,
+    biayaKemasan: config.biayaKemasan,
+    aturanPembulatan: config.aturanPembulatan,
+    cetakLogo: config.cetakLogo,
+    cetakAlamat: config.cetakAlamat,
+    nomorAntrianBesar: config.nomorAntrianBesar,
+    kodeQrisDinamis: config.kodeQrisDinamis,
+    pesanFooter: config.pesanFooter,
+    autoPrintLunas: config.autoPrintLunas,
+    channelTunai: config.channelTunai,
+    channelQris: config.channelQris,
+    channelEdc: config.channelEdc,
+    channelOjol: config.channelOjol,
+  };
+}
+
 const DEFAULT_BRANCH_SETTINGS: Record<SingleBranchName, BranchStoreSettings> = {
   "Gerai Utama": {
     outletId: "OUT-001",
@@ -134,6 +267,9 @@ export default function PengaturanTokoPage() {
   } | null>(null);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const scanTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const scheduleSyncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
+    null
+  );
 
   const showToast = useCallback(
     (text: string, type: "success" | "info" | "warning" = "success") => {
@@ -157,6 +293,9 @@ export default function PengaturanTokoPage() {
       if (scanTimerRef.current) {
         clearTimeout(scanTimerRef.current);
       }
+      if (scheduleSyncTimerRef.current) {
+        clearTimeout(scheduleSyncTimerRef.current);
+      }
     };
   }, []);
 
@@ -174,13 +313,17 @@ export default function PengaturanTokoPage() {
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
 
-  // Muat dari localStorage dan backend MariaDB saat halaman pertama kali dibuka
+  // Muat dari localStorage dan backend MariaDB saat halaman pertama kali dibuka / di-refresh
   useEffect(() => {
     let isCancelled = false;
 
     const loadInitialSettings = async () => {
       await Promise.resolve();
       if (isCancelled) return;
+
+      let baseConfig: BranchStoreSettings = {
+        ...DEFAULT_BRANCH_SETTINGS["Gerai Utama"],
+      };
 
       try {
         const local = localStorage.getItem(STORAGE_KEY);
@@ -192,97 +335,39 @@ export default function PengaturanTokoPage() {
             const cleanSavedOutlet = { ...savedOutlet };
             delete cleanSavedOutlet.pajakPersen;
             delete cleanSavedOutlet.pajakTipe;
-            const merged: Record<SingleBranchName, BranchStoreSettings> = {
-              "Gerai Utama": {
-                ...DEFAULT_BRANCH_SETTINGS["Gerai Utama"],
-                ...cleanSavedOutlet,
-              },
+            baseConfig = {
+              ...DEFAULT_BRANCH_SETTINGS["Gerai Utama"],
+              ...cleanSavedOutlet,
             };
-            setConfigsByBranch(merged);
-            setSavedConfigsByBranch(merged);
+            const localMerged: Record<SingleBranchName, BranchStoreSettings> = {
+              "Gerai Utama": baseConfig,
+            };
+            setConfigsByBranch(localMerged);
+            setSavedConfigsByBranch(localMerged);
           }
         }
       } catch { }
 
       try {
         const res = await fetch(`${API_BASE_URL}/api/settings`, {
+          cache: "no-store",
           headers: getAuthHeaders(),
         });
         if (res.ok && !isCancelled) {
           const json = await res.json();
-          if (json.success && json.data) {
-            const d = json.data;
-            setConfigsByBranch((prev) => {
-              const updated = { ...prev };
-              Object.keys(updated).forEach((k) => {
-                const branchKey = k as SingleBranchName;
-                updated[branchKey] = {
-                  ...DEFAULT_BRANCH_SETTINGS[branchKey],
-                  ...updated[branchKey],
-                  namaWarung: d.namaWarung || updated[branchKey].namaWarung,
-                  slogan: d.slogan || updated[branchKey].slogan,
-                  alamat: d.alamat || updated[branchKey].alamat,
-                  whatsapp: d.whatsapp || updated[branchKey].whatsapp,
-                  emailResto: d.emailResto || updated[branchKey].emailResto,
-                  nib: d.nib || updated[branchKey].nib,
-                  jamBukaWeekday: d.jamBukaWeekday || updated[branchKey].jamBukaWeekday,
-                  jamTutupWeekday: d.jamTutupWeekday || updated[branchKey].jamTutupWeekday,
-                  jamBukaWeekend: d.jamBukaWeekend || updated[branchKey].jamBukaWeekend,
-                  jamTutupWeekend: d.jamTutupWeekend || updated[branchKey].jamTutupWeekend,
-                  autoCloseKasir:
-                    d.autoCloseKasir !== undefined
-                      ? Boolean(d.autoCloseKasir)
-                      : updated[branchKey].autoCloseKasir,
-                  istirahatSore:
-                    d.istirahatSore !== undefined
-                      ? Boolean(d.istirahatSore)
-                      : updated[branchKey].istirahatSore,
-                  biayaKemasan: String(d.biayaKemasan || updated[branchKey].biayaKemasan),
-                  aturanPembulatan:
-                    (d.aturanPembulatan as RoundingOption) ||
-                    updated[branchKey].aturanPembulatan,
-                  cetakLogo:
-                    d.cetakLogo !== undefined
-                      ? Boolean(d.cetakLogo)
-                      : updated[branchKey].cetakLogo,
-                  cetakAlamat:
-                    d.cetakAlamat !== undefined
-                      ? Boolean(d.cetakAlamat)
-                      : updated[branchKey].cetakAlamat,
-                  nomorAntrianBesar:
-                    d.nomorAntrianBesar !== undefined
-                      ? Boolean(d.nomorAntrianBesar)
-                      : updated[branchKey].nomorAntrianBesar,
-                  kodeQrisDinamis:
-                    d.kodeQrisDinamis !== undefined
-                      ? Boolean(d.kodeQrisDinamis)
-                      : updated[branchKey].kodeQrisDinamis,
-                  pesanFooter: d.pesanFooter || updated[branchKey].pesanFooter,
-                  autoPrintLunas:
-                    d.autoPrintLunas !== undefined
-                      ? Boolean(d.autoPrintLunas)
-                      : updated[branchKey].autoPrintLunas,
-                  channelTunai:
-                    d.channelTunai !== undefined
-                      ? Boolean(d.channelTunai)
-                      : updated[branchKey].channelTunai,
-                  channelQris:
-                    d.channelQris !== undefined
-                      ? Boolean(d.channelQris)
-                      : updated[branchKey].channelQris,
-                  channelEdc:
-                    d.channelEdc !== undefined
-                      ? Boolean(d.channelEdc)
-                      : updated[branchKey].channelEdc,
-                  channelOjol:
-                    d.channelOjol !== undefined
-                      ? Boolean(d.channelOjol)
-                      : updated[branchKey].channelOjol,
-                };
-              });
-              setSavedConfigsByBranch(updated);
-              return updated;
-            });
+          if (json.success && json.data && typeof json.data === "object") {
+            const syncedConfig = mergeBackendSettings(
+              baseConfig,
+              json.data as Record<string, unknown>
+            );
+            const syncedState: Record<SingleBranchName, BranchStoreSettings> = {
+              "Gerai Utama": syncedConfig,
+            };
+            setConfigsByBranch(syncedState);
+            setSavedConfigsByBranch(syncedState);
+            try {
+              localStorage.setItem(STORAGE_KEY, JSON.stringify(syncedState));
+            } catch { }
           }
         }
       } catch (e) {
@@ -378,56 +463,165 @@ export default function PengaturanTokoPage() {
     e.target.value = "";
   };
 
-  // Handler Simpan Konfigurasi ke Backend & localStorage
-  const handleSave = async () => {
+  // Helper simpan konfigurasi langsung ke endpoint backend /api/settings & sinkron ke localStorage
+  const persistSettingsToBackend = async (
+    nextConfig: BranchStoreSettings,
+    successMessage: string
+  ): Promise<boolean> => {
     try {
       setIsSaving(true);
-      const payload = {
-        namaWarung: currentConfig.namaWarung,
-        slogan: currentConfig.slogan,
-        alamat: currentConfig.alamat,
-        whatsapp: currentConfig.whatsapp,
-        emailResto: currentConfig.emailResto,
-        nib: currentConfig.nib,
-        jamBukaWeekday: currentConfig.jamBukaWeekday,
-        jamTutupWeekday: currentConfig.jamTutupWeekday,
-        jamBukaWeekend: currentConfig.jamBukaWeekend,
-        jamTutupWeekend: currentConfig.jamTutupWeekend,
-        autoCloseKasir: currentConfig.autoCloseKasir,
-        istirahatSore: currentConfig.istirahatSore,
-        biayaKemasan: currentConfig.biayaKemasan,
-        aturanPembulatan: currentConfig.aturanPembulatan,
-        cetakLogo: currentConfig.cetakLogo,
-        cetakAlamat: currentConfig.cetakAlamat,
-        nomorAntrianBesar: currentConfig.nomorAntrianBesar,
-        kodeQrisDinamis: currentConfig.kodeQrisDinamis,
-        pesanFooter: currentConfig.pesanFooter,
-        autoPrintLunas: currentConfig.autoPrintLunas,
-        channelTunai: currentConfig.channelTunai,
-        channelQris: currentConfig.channelQris,
-        channelEdc: currentConfig.channelEdc,
-        channelOjol: currentConfig.channelOjol,
-      };
+      const payload = buildSettingsPayload(nextConfig);
 
+      const res = await fetch(`${API_BASE_URL}/api/settings`, {
+        method: "PUT",
+        cache: "no-store",
+        headers: getAuthHeaders({ "Content-Type": "application/json" }),
+        body: JSON.stringify(payload),
+      });
+
+      let json: {
+        success?: boolean;
+        message?: string;
+        data?: Record<string, unknown>;
+      } | null = null;
       try {
-        await fetch(`${API_BASE_URL}/api/settings`, {
-          method: "PUT",
-          headers: getAuthHeaders({ "Content-Type": "application/json" }),
-          body: JSON.stringify(payload),
-        });
-      } catch (e) {
-        console.warn("Gagal sinkronisasi pengaturan ke backend:", e);
+        json = (await res.json()) as {
+          success?: boolean;
+          message?: string;
+          data?: Record<string, unknown>;
+        };
+      } catch {
+        json = null;
       }
 
-      setSavedConfigsByBranch(configsByBranch);
+      if (res.status === 401 || res.status === 403) {
+        showToast(
+          json?.message ||
+            "Sesi login tidak valid. Silakan login ulang agar pengaturan tersimpan ke database.",
+          "warning"
+        );
+        return false;
+      }
+
+      if (!res.ok || (json && json.success === false)) {
+        showToast(
+          json?.message || "Gagal menyimpan pengaturan ke database backend!",
+          "warning"
+        );
+        return false;
+      }
+
+      const persistedConfig =
+        json?.data && typeof json.data === "object"
+          ? mergeBackendSettings(nextConfig, json.data)
+          : nextConfig;
+      const nextState: Record<SingleBranchName, BranchStoreSettings> = {
+        [activeBranchKey]: persistedConfig,
+      };
+
+      setConfigsByBranch(nextState);
+      setSavedConfigsByBranch(nextState);
       try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(configsByBranch));
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(nextState));
       } catch { }
-      showToast("Perubahan konfigurasi toko berhasil disimpan!");
-    } catch {
-      showToast("Gagal menyimpan ke penyimpanan lokal browser.", "warning");
+      showToast(successMessage);
+      return true;
+    } catch (e) {
+      console.warn("Gagal sinkronisasi pengaturan ke backend:", e);
+      showToast(
+        "Tidak dapat terhubung ke server backend untuk menyimpan pengaturan.",
+        "warning"
+      );
+      return false;
     } finally {
       setIsSaving(false);
+    }
+  };
+
+  // Handler Simpan Konfigurasi ke Backend & localStorage
+  const handleSave = async () => {
+    if (scheduleSyncTimerRef.current) {
+      clearTimeout(scheduleSyncTimerRef.current);
+      scheduleSyncTimerRef.current = null;
+    }
+    await persistSettingsToBackend(
+      currentConfig,
+      "Perubahan konfigurasi toko berhasil disimpan ke database!"
+    );
+  };
+
+  // Handler Perubahan Jam Buka/Tutup Operasional (auto-sync debounced ke backend)
+  const handleOperationalTimeChange = (
+    field:
+      | "jamBukaWeekday"
+      | "jamTutupWeekday"
+      | "jamBukaWeekend"
+      | "jamTutupWeekend",
+    val: string
+  ) => {
+    const nextConfig: BranchStoreSettings = {
+      ...currentConfig,
+      [field]: val,
+    };
+    updateField(field, val);
+    if (scheduleSyncTimerRef.current) {
+      clearTimeout(scheduleSyncTimerRef.current);
+    }
+    scheduleSyncTimerRef.current = setTimeout(() => {
+      scheduleSyncTimerRef.current = null;
+      void persistSettingsToBackend(
+        nextConfig,
+        "Jadwal operasional berhasil disimpan ke database!"
+      );
+    }, 650);
+  };
+
+  // Handler Toggle Auto-Close Kasir saat Toko Tutup (langsung simpan ke backend)
+  const handleToggleAutoCloseKasir = async () => {
+    if (scheduleSyncTimerRef.current) {
+      clearTimeout(scheduleSyncTimerRef.current);
+      scheduleSyncTimerRef.current = null;
+    }
+    const prevValue = currentConfig.autoCloseKasir;
+    const nextValue = !prevValue;
+    const nextConfig: BranchStoreSettings = {
+      ...currentConfig,
+      autoCloseKasir: nextValue,
+    };
+    updateField("autoCloseKasir", nextValue);
+
+    const saved = await persistSettingsToBackend(
+      nextConfig,
+      nextValue
+        ? "Auto-Close Kasir diaktifkan dan tersimpan ke database!"
+        : "Auto-Close Kasir dinonaktifkan dan tersimpan ke database!"
+    );
+    if (!saved) {
+      updateField("autoCloseKasir", prevValue);
+    }
+  };
+
+  // Handler Toggle Istirahat / Pergantian Shift Sore (langsung simpan ke backend)
+  const handleToggleIstirahatSore = async (checked: boolean) => {
+    if (scheduleSyncTimerRef.current) {
+      clearTimeout(scheduleSyncTimerRef.current);
+      scheduleSyncTimerRef.current = null;
+    }
+    const prevValue = currentConfig.istirahatSore;
+    const nextConfig: BranchStoreSettings = {
+      ...currentConfig,
+      istirahatSore: checked,
+    };
+    updateField("istirahatSore", checked);
+
+    const saved = await persistSettingsToBackend(
+      nextConfig,
+      checked
+        ? "Jadwal istirahat sore diaktifkan dan tersimpan ke database!"
+        : "Jadwal istirahat sore dinonaktifkan dan tersimpan ke database!"
+    );
+    if (!saved) {
+      updateField("istirahatSore", prevValue);
     }
   };
 
@@ -820,7 +1014,9 @@ export default function PengaturanTokoPage() {
                   </span>
                   <TimeWheelPicker
                     value={currentConfig.jamBukaWeekday}
-                    onChange={(val) => updateField("jamBukaWeekday", val)}
+                    onChange={(val) =>
+                      handleOperationalTimeChange("jamBukaWeekday", val)
+                    }
                     suffix="WIB"
                     ariaLabel="Jam Buka Kasir Weekday"
                   />
@@ -831,7 +1027,9 @@ export default function PengaturanTokoPage() {
                   </span>
                   <TimeWheelPicker
                     value={currentConfig.jamTutupWeekday}
-                    onChange={(val) => updateField("jamTutupWeekday", val)}
+                    onChange={(val) =>
+                      handleOperationalTimeChange("jamTutupWeekday", val)
+                    }
                     suffix="WIB"
                     ariaLabel="Jam Tutup Kasir Weekday"
                   />
@@ -856,7 +1054,9 @@ export default function PengaturanTokoPage() {
                   </span>
                   <TimeWheelPicker
                     value={currentConfig.jamBukaWeekend}
-                    onChange={(val) => updateField("jamBukaWeekend", val)}
+                    onChange={(val) =>
+                      handleOperationalTimeChange("jamBukaWeekend", val)
+                    }
                     suffix="WIB"
                     ariaLabel="Jam Buka Kasir Weekend"
                   />
@@ -867,7 +1067,9 @@ export default function PengaturanTokoPage() {
                   </span>
                   <TimeWheelPicker
                     value={currentConfig.jamTutupWeekend}
-                    onChange={(val) => updateField("jamTutupWeekend", val)}
+                    onChange={(val) =>
+                      handleOperationalTimeChange("jamTutupWeekend", val)
+                    }
                     suffix="WIB"
                     ariaLabel="Jam Tutup Kasir Weekend"
                   />
@@ -889,10 +1091,12 @@ export default function PengaturanTokoPage() {
               </div>
               <button
                 type="button"
-                onClick={() =>
-                  updateField("autoCloseKasir", !currentConfig.autoCloseKasir)
-                }
-                className={`w-11 h-6 inline-flex items-center rounded-full p-1 cursor-pointer transition-colors shrink-0 ${currentConfig.autoCloseKasir ? "bg-[#0D8A52]" : "bg-gray-300"
+                role="switch"
+                aria-checked={currentConfig.autoCloseKasir}
+                aria-label="Auto-Close Kasir saat Toko Tutup"
+                disabled={isSaving}
+                onClick={() => void handleToggleAutoCloseKasir()}
+                className={`w-11 h-6 inline-flex items-center rounded-full p-1 cursor-pointer disabled:opacity-60 transition-colors shrink-0 ${currentConfig.autoCloseKasir ? "bg-[#0D8A52]" : "bg-gray-300"
                   }`}
               >
                 <span
@@ -909,10 +1113,11 @@ export default function PengaturanTokoPage() {
                 <input
                   type="checkbox"
                   checked={currentConfig.istirahatSore}
+                  disabled={isSaving}
                   onChange={(e) =>
-                    updateField("istirahatSore", e.target.checked)
+                    void handleToggleIstirahatSore(e.target.checked)
                   }
-                  className="mt-1 w-4 h-4 accent-[#0D8A52] rounded cursor-pointer"
+                  className="mt-1 w-4 h-4 accent-[#0D8A52] rounded cursor-pointer disabled:opacity-60"
                 />
                 <div>
                   <p className="text-[13px] font-semibold text-black">
