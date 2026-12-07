@@ -2,6 +2,7 @@
 
 import React, { useState, useMemo, useRef, useEffect } from "react";
 import Sidebar from "@/components/Sidebar";
+import CashSummaryCard from "@/components/CashSummaryCard";
 import { useAuth } from "@/context/AuthContext";
 import { useTransactions, Transaction } from "@/context/TransactionContext";
 import { API_BASE_URL, getAuthHeaders } from "@/lib/api";
@@ -486,6 +487,7 @@ export default function TransaksiPage() {
   });
   const [lastSyncTime, setLastSyncTime] = useState<string>("--:-- WIB");
   const [isSyncing, setIsSyncing] = useState<boolean>(false);
+  const [syncVersion, setSyncVersion] = useState<number>(0);
 
   // State Interaktivitas Grafik & Heatmap
   const [hoveredHourIdx, setHoveredHourIdx] = useState<number>(9); // Default 19:00
@@ -1166,6 +1168,7 @@ export default function TransaksiPage() {
   // Handler Tombol Sync POS: Live
   const handleSyncPos = () => {
     setIsSyncing(true);
+    setSyncVersion((prev) => prev + 1);
     const now = new Date();
     const hours = String(now.getHours()).padStart(2, "0");
     const minutes = String(now.getMinutes()).padStart(2, "0");
@@ -1749,6 +1752,16 @@ export default function TransaksiPage() {
             </div>
           </div>
         </section>
+
+        {/* RINGKASAN KAS (3 KOLOM DALAM SATU KARTU: TUNAI, QRIS, PENGELUARAN LACI) */}
+        <CashSummaryCard
+          periodTransactions={periodTransactions}
+          selectedPeriod={selectedPeriod}
+          periodLabel={activeMetrics.periodBadge}
+          appliedCustomRange={appliedCustomRange}
+          syncTrigger={syncVersion}
+          onNotify={showToast}
+        />
 
         {/* MIDDLE ROW 1: TREN PENJUALAN (LEFT 8 COLS) & KATEGORI MENU TERLARIS (RIGHT 4 COLS) */}
         <section className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
