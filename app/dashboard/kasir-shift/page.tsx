@@ -221,9 +221,8 @@ export default function KasirShiftPage() {
   const [showSopModal, setShowSopModal] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<KasirItem | null>(null);
 
-  // Modal Tutup Shift Paksa
+  // Modal Konfirmasi Tutup Shift Paksa
   const [showCloseShiftModal, setShowCloseShiftModal] = useState(false);
-  const [countedCashInput, setCountedCashInput] = useState("");
 
   // Click-outside handler untuk dropdown filter shift
   useEffect(() => {
@@ -979,35 +978,21 @@ export default function KasirShiftPage() {
     }
   };
 
-  // 7. TUTUP SHIFT PAKSA (REKONSILIASI X-REPORT)
-  const expectedDrawerCash = activeDrawer.totalSales;
-
+  // 7. KONFIRMASI TUTUP SHIFT PAKSA
   const handleOpenCloseShiftModal = () => {
     if (kpiStats.kasirOnline === 0) return;
-    setCountedCashInput(String(expectedDrawerCash));
     setShowCloseShiftModal(true);
   };
 
-  const handleConfirmCloseShift = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleConfirmCloseShift = async () => {
     const nowTime = new Date().toTimeString().slice(0, 5);
-    const counted = parseFloat(countedCashInput) || expectedDrawerCash;
-    const diff = counted - expectedDrawerCash;
 
     setDrawersByBranch((prev) => ({
       ...prev,
       [activeDrawerBranch]: {
         ...prev[activeDrawerBranch],
         isOpen: false,
-        lastClosedInfo: `Ditutup ${nowTime} WIB • Fisik Rp ${Math.round(
-          counted
-        ).toLocaleString("id-ID")} (${
-          diff === 0
-            ? "Sesuai Sistem"
-            : diff > 0
-              ? `Surplus +Rp ${Math.round(diff).toLocaleString("id-ID")}`
-              : `Selisih -Rp ${Math.round(Math.abs(diff)).toLocaleString("id-ID")}`
-        })`,
+        lastClosedInfo: `Ditutup paksa ${nowTime} WIB — seluruh kasir kembali Standby / Rehat`,
       },
     }));
 
@@ -1179,7 +1164,7 @@ export default function KasirShiftPage() {
         </div>
       )}
 
-      {/* MODAL 3: TUTUP SHIFT PAKSA (REKONSILIASI X-REPORT) */}
+      {/* MODAL 3: KONFIRMASI TUTUP SHIFT PAKSA */}
       {showCloseShiftModal && (
         <div
           className="print:hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4"
@@ -1192,14 +1177,9 @@ export default function KasirShiftPage() {
             <div className="bg-[#E11D48] text-white px-5 py-4 flex items-center justify-between">
               <div className="flex items-center gap-2.5">
                 <Power size={18} />
-                <div>
-                  <h3 className="font-display text-sm sm:text-base font-bold">
-                    Tutup Shift &amp; Rekonsiliasi Kasir
-                  </h3>
-                  <p className="text-[11px] text-white/85 font-medium">
-                    Operator: {activeDrawer.operatorName}
-                  </p>
-                </div>
+                <h3 className="font-display text-sm sm:text-base font-bold">
+                  Konfirmasi Tutup Shift Paksa
+                </h3>
               </div>
               <button
                 type="button"
@@ -1210,55 +1190,35 @@ export default function KasirShiftPage() {
               </button>
             </div>
 
-            <form onSubmit={handleConfirmCloseShift} className="p-5 space-y-4">
-              <div className="p-3.5 rounded-xl bg-gray-50 border border-neutral-200 space-y-1.5 text-xs">
-                <div className="flex justify-between">
-                  <span className="text-neutral-800 font-medium">
-                    Total Penjualan ({activeDrawer.totalNotes} Nota):
-                  </span>
-                  <strong className="text-black">
-                    Rp {activeDrawer.totalSales.toLocaleString("id-ID")}
-                  </strong>
-                </div>
-                <div className="flex justify-between pt-1.5 border-t border-neutral-200 font-bold text-black">
-                  <span>Ekspektasi Total Kas Sistem:</span>
-                  <span className="text-[#B45309]">
-                    Rp {expectedDrawerCash.toLocaleString("id-ID")}
-                  </span>
-                </div>
-              </div>
+            <div className="p-5 text-xs sm:text-sm text-neutral-950 leading-relaxed font-medium">
+              Apakah Anda yakin ingin menutup paksa shift kasir{" "}
+              <strong className="text-black font-semibold">
+                {activeDrawer.operatorName} (
+                <span className="font-mono">{activeDrawer.operatorId}</span>)
+              </strong>
+              ? Status kasir akan dikembalikan ke{" "}
+              <strong className="text-black font-semibold">
+                Standby / Rehat
+              </strong>{" "}
+              dan sesi di aplikasi kasir akan otomatis dikeluarkan.
+            </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-black mb-1.5">
-                  Nominal Uang Fisik Dihitung di Laci (Rp) *
-                </label>
-                <input
-                  type="number"
-                  required
-                  min="0"
-                  step="500"
-                  value={countedCashInput}
-                  onChange={(e) => setCountedCashInput(e.target.value)}
-                  className="w-full border border-neutral-300 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm font-bold text-black focus:outline-none focus:border-[#E11D48]"
-                />
-              </div>
-
-              <div className="pt-2 flex items-center justify-end gap-2.5 border-t border-neutral-200">
-                <button
-                  type="button"
-                  onClick={() => setShowCloseShiftModal(false)}
-                  className="px-4 py-2 rounded-xl border border-neutral-400 bg-white hover:bg-gray-100 text-xs font-semibold text-black cursor-pointer"
-                >
-                  Batal
-                </button>
-                <button
-                  type="submit"
-                  className="px-4 py-2 rounded-xl bg-[#E11D48] hover:bg-[#BE123C] text-white text-xs font-semibold cursor-pointer"
-                >
-                  Tutup Shift &amp; Cetak X-Report
-                </button>
-              </div>
-            </form>
+            <div className="px-5 py-3.5 bg-gray-50 border-t border-neutral-200 flex items-center justify-end gap-2.5">
+              <button
+                type="button"
+                onClick={() => setShowCloseShiftModal(false)}
+                className="px-4 py-2 rounded-xl border border-neutral-400 bg-white hover:bg-gray-100 text-xs font-semibold text-black cursor-pointer"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmCloseShift}
+                className="px-4 py-2 rounded-xl bg-[#E11D48] hover:bg-[#BE123C] text-white text-xs font-semibold cursor-pointer"
+              >
+                Ya, Tutup Shift Paksa
+              </button>
+            </div>
           </div>
         </div>
       )}
