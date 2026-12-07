@@ -23,7 +23,6 @@ import {
   KeyRound,
   Power,
   Printer,
-  Repeat,
   ScanBarcode,
   Search,
   ShieldCheck,
@@ -84,11 +83,9 @@ interface ApiCashierRow {
 }
 
 interface BranchDrawerState {
-  counter: string;
   operatorId: string;
   operatorName: string;
   shiftInfo: string;
-  modalAwal: number;
   totalSales: number;
   totalNotes: number;
   isOpen: boolean;
@@ -99,11 +96,9 @@ const SINGLE_BRANCHES: SingleBranchName[] = ["Gerai Utama"];
 
 const INITIAL_DRAWERS: Record<SingleBranchName, BranchDrawerState> = {
   "Gerai Utama": {
-    counter: "Counter #01",
     operatorId: "-",
     operatorName: "Memuat kasir...",
     shiftInfo: "Menghubungkan ke database...",
-    modalAwal: 500000,
     totalSales: 0,
     totalNotes: 0,
     isOpen: false,
@@ -226,14 +221,9 @@ export default function KasirShiftPage() {
   const [showSopModal, setShowSopModal] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<KasirItem | null>(null);
 
-  // Modal Ganti Operator Laci
-  const [showSwitchOperatorModal, setShowSwitchOperatorModal] = useState(false);
-  const [selectedNewOperatorId, setSelectedNewOperatorId] = useState("");
-
-  // Modal Tutup Shift / Buka Shift Baru
+  // Modal Tutup Shift Paksa
   const [showCloseShiftModal, setShowCloseShiftModal] = useState(false);
   const [countedCashInput, setCountedCashInput] = useState("");
-  const [reopenModalAwalInput, setReopenModalAwalInput] = useState("500000");
 
   // Click-outside handler untuk dropdown filter shift
   useEffect(() => {
@@ -286,10 +276,12 @@ export default function KasirShiftPage() {
           (c, idx) => {
             const { shiftMain, shiftHours } = parseShift(c.shift);
             const activeFlag = Boolean(c.isActive ?? c.is_active ?? true);
-            const liveStatus: LiveStatusType =
-              c.statusLive ||
-              c.status_live ||
-              (activeFlag ? "Standby / Rehat" : "Selesai Shift / Off");
+            const rawLiveStatus = c.statusLive || c.status_live;
+            const liveStatus: LiveStatusType = !activeFlag
+              ? "Selesai Shift / Off"
+              : rawLiveStatus === "Aktif Melayani"
+              ? "Aktif Melayani"
+              : "Standby / Rehat";
 
             return {
               id: c.id,
@@ -449,11 +441,13 @@ export default function KasirShiftPage() {
 
       if (selectedShiftFilter === "Semua") return matchesSearch;
       if (selectedShiftFilter === "Pagi")
-        return matchesSearch && item.shift.includes("Pagi");
+        return matchesSearch && item.shiftMain === "Shift Pagi";
       if (selectedShiftFilter === "Siang")
-        return matchesSearch && item.shift.includes("Siang");
+        return matchesSearch && item.shiftMain === "Shift Siang";
       if (selectedShiftFilter === "Malam")
-        return matchesSearch && item.shift.includes("Malam");
+        return matchesSearch && item.shiftMain === "Shift Malam";
+      if (selectedShiftFilter === "Kustom")
+        return matchesSearch && item.shiftMain === "Shift Kustom";
       return matchesSearch;
     });
   }, [branchScopedKasir, searchQuery, selectedShiftFilter]);
@@ -486,26 +480,16 @@ export default function KasirShiftPage() {
     const targetKasir = kasirList.find((c) => c.id === id);
     if (!targetKasir) return;
     const nextActive = !targetKasir.isActive;
-    const hasOtherServingInBranch =
-      nextActive &&
-      kasirList.some(
-        (c) =>
-          c.id !== id &&
-          c.branch === targetKasir.branch &&
-          c.isActive &&
-          c.statusLive === "Aktif Melayani"
-      );
+    const nextLiveStatus: LiveStatusType = nextActive
+      ? "Standby / Rehat"
+      : "Selesai Shift / Off";
 
     let nextList = kasirList.map((c) => {
       if (c.id !== id) return c;
       return {
         ...c,
         isActive: nextActive,
-        statusLive: (nextActive
-          ? hasOtherServingInBranch || c.shiftMain === "Off / Libur"
-            ? "Standby / Rehat"
-            : "Aktif Melayani"
-          : "Selesai Shift / Off") as LiveStatusType,
+        statusLive: nextLiveStatus,
       };
     });
 
@@ -560,8 +544,10 @@ export default function KasirShiftPage() {
         {
           method: "PATCH",
           headers: getAuthHeaders({ "Content-Type": "application/json" }),
+          body: JSON.stringify({ status_live: nextLiveStatus }),
         }
       );
+      loadCashiersFromDB(true);
     } catch {
       // Tetap terupdate di state lokal
     }
@@ -746,7 +732,7 @@ export default function KasirShiftPage() {
 
     const statusLive: LiveStatusType = !formIsActive
       ? "Selesai Shift / Off"
-      : passkeyChanged
+      : passkeyChanged || currentLiveStatus === "Selesai Shift / Off"
       ? "Standby / Rehat"
       : currentLiveStatus;
 
@@ -993,87 +979,12 @@ export default function KasirShiftPage() {
     }
   };
 
-  // 7. BUKA MODAL GANTI OPERATOR LACI
-  const availableBranchCashiers = useMemo(() => {
-    const branchMatch = kasirList.filter(
-      (c) => c.branch === activeDrawerBranch && c.isActive
-    );
-    return branchMatch.length > 0
-      ? branchMatch
-      : kasirList.filter((c) => c.isActive);
-  }, [kasirList, activeDrawerBranch]);
-
-  const handleOpenSwitchOperator = () => {
-    if (availableBranchCashiers.length === 0) {
-      showToast(
-        "Tidak ada staf kasir berstatus akses aktif untuk menggantikan operator.",
-        "warning"
-      );
-      return;
-    }
-    const candidate =
-      availableBranchCashiers.find((c) => c.id !== activeDrawer.operatorId) ||
-      availableBranchCashiers[0];
-    setSelectedNewOperatorId(candidate.id);
-    setShowSwitchOperatorModal(true);
-  };
-
-  const handleConfirmSwitchOperator = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const chosen = availableBranchCashiers.find(
-      (c) => c.id === selectedNewOperatorId
-    );
-    if (!chosen) return;
-
-    const nowTime = new Date().toTimeString().slice(0, 5);
-    setDrawersByBranch((prev) => ({
-      ...prev,
-      [activeDrawerBranch]: {
-        ...prev[activeDrawerBranch],
-        operatorId: chosen.id,
-        operatorName: chosen.name,
-        shiftInfo: `${chosen.shift} • Serah Terima ${nowTime} WIB`,
-        isOpen: true,
-      },
-    }));
-
-    setKasirList((prev) =>
-      prev.map((c) => {
-        if (c.branch !== activeDrawerBranch) return c;
-        if (c.id === chosen.id) {
-          return { ...c, statusLive: "Aktif Melayani", isActive: true };
-        }
-        if (c.statusLive === "Aktif Melayani") {
-          return { ...c, statusLive: "Standby / Rehat" };
-        }
-        return c;
-      })
-    );
-
-    try {
-      await fetch(`${API_BASE_URL}/api/cashiers/login`, {
-        method: "POST",
-        headers: getAuthHeaders({ "Content-Type": "application/json" }),
-        body: JSON.stringify({ cashier: chosen.name, id: chosen.id }),
-      });
-      loadCashiersFromDB();
-    } catch {
-      // Abaikan jika backend offline
-    }
-
-    setShowSwitchOperatorModal(false);
-    showToast(
-      `Operator laci ${activeDrawer.counter} dialihkan ke ${chosen.name} (${chosen.id})!`,
-      "success"
-    );
-  };
-
-  // 8. TUTUP SHIFT (REKONSILIASI X-REPORT) & BUKA SHIFT BARU
-  const expectedDrawerCash = activeDrawer.modalAwal + activeDrawer.totalSales;
+  // 7. TUTUP SHIFT PAKSA (REKONSILIASI X-REPORT)
+  const expectedDrawerCash = activeDrawer.totalSales;
 
   const handleOpenCloseShiftModal = () => {
+    if (kpiStats.kasirOnline === 0) return;
     setCountedCashInput(String(expectedDrawerCash));
-    setReopenModalAwalInput(String(activeDrawer.modalAwal));
     setShowCloseShiftModal(true);
   };
 
@@ -1121,53 +1032,7 @@ export default function KasirShiftPage() {
 
     setShowCloseShiftModal(false);
     showToast(
-      `Shift ${activeDrawer.counter} ditutup & seluruh kasir kembali Standby!`,
-      "success"
-    );
-  };
-
-  const handleConfirmReopenShift = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const modalBaru = Math.max(0, parseFloat(reopenModalAwalInput) || 500000);
-    const nowTime = new Date().toTimeString().slice(0, 5);
-
-    setDrawersByBranch((prev) => ({
-      ...prev,
-      [activeDrawerBranch]: {
-        ...prev[activeDrawerBranch],
-        modalAwal: modalBaru,
-        isOpen: true,
-        shiftInfo: `Shift Aktif • Dibuka kembali pukul ${nowTime} WIB`,
-      },
-    }));
-
-    setKasirList((prev) =>
-      prev.map((c) =>
-        c.id === activeDrawer.operatorId
-          ? { ...c, statusLive: "Aktif Melayani", isActive: true }
-          : c
-      )
-    );
-
-    try {
-      await fetch(`${API_BASE_URL}/api/cashiers/login`, {
-        method: "POST",
-        headers: getAuthHeaders({ "Content-Type": "application/json" }),
-        body: JSON.stringify({
-          cashier: activeDrawer.operatorName,
-          id: activeDrawer.operatorId,
-        }),
-      });
-      loadCashiersFromDB();
-    } catch {
-      // Abaikan jika backend offline
-    }
-
-    setShowCloseShiftModal(false);
-    showToast(
-      `Shift baru ${activeDrawer.counter} berhasil dibuka dengan modal awal Rp ${modalBaru.toLocaleString(
-        "id-ID"
-      )}!`,
+      "Shift kasir ditutup & seluruh kasir kembali Standby!",
       "success"
     );
   };
@@ -1229,11 +1094,11 @@ export default function KasirShiftPage() {
 
             <div className="p-5 space-y-3 text-xs sm:text-sm text-neutral-950 font-medium">
               {[
-                "Hitung total uang tunai fisik di dalam laci kasir (Modal Awal + Penjualan Tunai).",
+                "Hitung total uang tunai hasil penjualan di dalam laci kasir.",
                 "Klik tombol 'Tutup Shift (X-Report)' untuk mencocokkan nominal fisik dengan catatan sistem.",
                 "Cetak struk rekapitulasi Shift X-Report pada printer thermal 58mm/80mm.",
                 "Serahkan laci kasir beserta lembar X-Report yang telah ditandatangani kepada operator shift berikutnya.",
-                "Gunakan tombol 'Ganti Operator Laci' agar transaksi baru tercatat atas nama kasir penerus.",
+                "Pastikan operator berikutnya login menggunakan passkey masing-masing pada aplikasi kasir POS.",
               ].map((step, i) => (
                 <div
                   key={i}
@@ -1314,83 +1179,7 @@ export default function KasirShiftPage() {
         </div>
       )}
 
-      {/* MODAL 3: GANTI OPERATOR LACI KASIR */}
-      {showSwitchOperatorModal && (
-        <div
-          className="print:hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4"
-          onClick={() => setShowSwitchOperatorModal(false)}
-        >
-          <div
-            className="bg-white rounded-2xl shadow-2xl border border-neutral-200 w-full max-w-md overflow-hidden"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="bg-[#2D452B] text-white px-5 py-4 flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
-                <Repeat size={18} className="text-[#F3A712]" />
-                <div>
-                  <h3 className="font-display text-sm sm:text-base font-bold">
-                    Ganti Operator Laci ({activeDrawer.counter})
-                  </h3>
-                  <p className="text-[11px] text-emerald-200 font-medium">
-                    PrekDuaDara POS
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowSwitchOperatorModal(false)}
-                className="p-1 rounded-lg text-gray-300 hover:text-white hover:bg-white/10 transition cursor-pointer"
-              >
-                <X size={18} />
-              </button>
-            </div>
-
-            <form onSubmit={handleConfirmSwitchOperator} className="p-5 space-y-4">
-              <div className="p-3.5 rounded-xl bg-amber-50/70 border border-amber-200 text-xs text-neutral-950">
-                Operator Saat Ini:{" "}
-                <strong className="font-semibold text-black">
-                  {activeDrawer.operatorName} (<span className="font-mono">{activeDrawer.operatorId}</span>)
-                </strong>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-black uppercase tracking-wider mb-1.5">
-                  Pilih Operator Kasir Penerus
-                </label>
-                <select
-                  value={selectedNewOperatorId}
-                  onChange={(e) => setSelectedNewOperatorId(e.target.value)}
-                  className="w-full border border-neutral-400 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm font-medium text-black bg-white focus:outline-none focus:border-[#EA8E18] cursor-pointer"
-                >
-                  {availableBranchCashiers.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name} ({c.id}) — {c.shiftMain}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="pt-2 flex items-center justify-end gap-2.5 border-t border-neutral-200">
-                <button
-                  type="button"
-                  onClick={() => setShowSwitchOperatorModal(false)}
-                  className="px-4 py-2 rounded-xl border border-neutral-400 bg-white hover:bg-gray-100 text-xs font-semibold text-black cursor-pointer"
-                >
-                  Batal
-                </button>
-                <button
-                  type="submit"
-                  className="px-4 py-2 rounded-xl bg-[#F3A712] hover:bg-[#df980e] text-black text-xs font-semibold cursor-pointer"
-                >
-                  Alihkan Laci Sekarang
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* MODAL 4: TUTUP SHIFT (X-REPORT) / BUKA SHIFT BARU */}
+      {/* MODAL 3: TUTUP SHIFT PAKSA (REKONSILIASI X-REPORT) */}
       {showCloseShiftModal && (
         <div
           className="print:hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4"
@@ -1400,18 +1189,12 @@ export default function KasirShiftPage() {
             className="bg-white rounded-2xl shadow-2xl border border-neutral-200 w-full max-w-md overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
-            <div
-              className={`${
-                activeDrawer.isOpen ? "bg-[#E11D48]" : "bg-[#1E562F]"
-              } text-white px-5 py-4 flex items-center justify-between`}
-            >
+            <div className="bg-[#E11D48] text-white px-5 py-4 flex items-center justify-between">
               <div className="flex items-center gap-2.5">
                 <Power size={18} />
                 <div>
                   <h3 className="font-display text-sm sm:text-base font-bold">
-                    {activeDrawer.isOpen
-                      ? `Tutup Shift & Rekonsiliasi (${activeDrawer.counter})`
-                      : `Buka Shift Baru (${activeDrawer.counter})`}
+                    Tutup Shift &amp; Rekonsiliasi Kasir
                   </h3>
                   <p className="text-[11px] text-white/85 font-medium">
                     Operator: {activeDrawer.operatorName}
@@ -1427,96 +1210,55 @@ export default function KasirShiftPage() {
               </button>
             </div>
 
-            {activeDrawer.isOpen ? (
-              <form onSubmit={handleConfirmCloseShift} className="p-5 space-y-4">
-                <div className="p-3.5 rounded-xl bg-gray-50 border border-neutral-200 space-y-1.5 text-xs">
-                  <div className="flex justify-between">
-                    <span className="text-neutral-800 font-medium">Modal Awal Laci:</span>
-                    <strong className="text-black">
-                      Rp {activeDrawer.modalAwal.toLocaleString("id-ID")}
-                    </strong>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-neutral-800 font-medium">
-                      Total Penjualan ({activeDrawer.totalNotes} Nota):
-                    </span>
-                    <strong className="text-black">
-                      Rp {activeDrawer.totalSales.toLocaleString("id-ID")}
-                    </strong>
-                  </div>
-                  <div className="flex justify-between pt-1.5 border-t border-neutral-200 font-bold text-black">
-                    <span>Ekspektasi Total Kas Sistem:</span>
-                    <span className="text-[#B45309]">
-                      Rp {expectedDrawerCash.toLocaleString("id-ID")}
-                    </span>
-                  </div>
+            <form onSubmit={handleConfirmCloseShift} className="p-5 space-y-4">
+              <div className="p-3.5 rounded-xl bg-gray-50 border border-neutral-200 space-y-1.5 text-xs">
+                <div className="flex justify-between">
+                  <span className="text-neutral-800 font-medium">
+                    Total Penjualan ({activeDrawer.totalNotes} Nota):
+                  </span>
+                  <strong className="text-black">
+                    Rp {activeDrawer.totalSales.toLocaleString("id-ID")}
+                  </strong>
                 </div>
+                <div className="flex justify-between pt-1.5 border-t border-neutral-200 font-bold text-black">
+                  <span>Ekspektasi Total Kas Sistem:</span>
+                  <span className="text-[#B45309]">
+                    Rp {expectedDrawerCash.toLocaleString("id-ID")}
+                  </span>
+                </div>
+              </div>
 
-                <div>
-                  <label className="block text-xs font-semibold text-black mb-1.5">
-                    Nominal Uang Fisik Dihitung di Laci (Rp) *
-                  </label>
-                  <input
-                    type="number"
-                    required
-                    min="0"
-                    step="500"
-                    value={countedCashInput}
-                    onChange={(e) => setCountedCashInput(e.target.value)}
-                    className="w-full border border-neutral-300 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm font-bold text-black focus:outline-none focus:border-[#E11D48]"
-                  />
-                </div>
+              <div>
+                <label className="block text-xs font-semibold text-black mb-1.5">
+                  Nominal Uang Fisik Dihitung di Laci (Rp) *
+                </label>
+                <input
+                  type="number"
+                  required
+                  min="0"
+                  step="500"
+                  value={countedCashInput}
+                  onChange={(e) => setCountedCashInput(e.target.value)}
+                  className="w-full border border-neutral-300 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm font-bold text-black focus:outline-none focus:border-[#E11D48]"
+                />
+              </div>
 
-                <div className="pt-2 flex items-center justify-end gap-2.5 border-t border-neutral-200">
-                  <button
-                    type="button"
-                    onClick={() => setShowCloseShiftModal(false)}
-                    className="px-4 py-2 rounded-xl border border-neutral-400 bg-white hover:bg-gray-100 text-xs font-semibold text-black cursor-pointer"
-                  >
-                    Batal
-                  </button>
-                  <button
-                    type="submit"
-                    className="px-4 py-2 rounded-xl bg-[#E11D48] hover:bg-[#BE123C] text-white text-xs font-semibold cursor-pointer"
-                  >
-                    Tutup Shift &amp; Cetak X-Report
-                  </button>
-                </div>
-              </form>
-            ) : (
-              <form onSubmit={handleConfirmReopenShift} className="p-5 space-y-4">
-                <div>
-                  <label className="block text-xs font-semibold text-black mb-1.5">
-                    Modal Awal Laci Tunai Baru (Rp) *
-                  </label>
-                  <input
-                    type="number"
-                    required
-                    min="0"
-                    step="10000"
-                    value={reopenModalAwalInput}
-                    onChange={(e) => setReopenModalAwalInput(e.target.value)}
-                    className="w-full border border-neutral-300 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm font-bold text-black focus:outline-none focus:border-[#1E562F]"
-                  />
-                </div>
-
-                <div className="pt-2 flex items-center justify-end gap-2.5 border-t border-neutral-200">
-                  <button
-                    type="button"
-                    onClick={() => setShowCloseShiftModal(false)}
-                    className="px-4 py-2 rounded-xl border border-neutral-400 bg-white hover:bg-gray-100 text-xs font-semibold text-black cursor-pointer"
-                  >
-                    Batal
-                  </button>
-                  <button
-                    type="submit"
-                    className="px-4 py-2 rounded-xl bg-[#1E562F] hover:bg-[#164223] text-white text-xs font-semibold cursor-pointer"
-                  >
-                    Buka Shift Laci Sekarang
-                  </button>
-                </div>
-              </form>
-            )}
+              <div className="pt-2 flex items-center justify-end gap-2.5 border-t border-neutral-200">
+                <button
+                  type="button"
+                  onClick={() => setShowCloseShiftModal(false)}
+                  className="px-4 py-2 rounded-xl border border-neutral-400 bg-white hover:bg-gray-100 text-xs font-semibold text-black cursor-pointer"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 rounded-xl bg-[#E11D48] hover:bg-[#BE123C] text-white text-xs font-semibold cursor-pointer"
+                >
+                  Tutup Shift &amp; Cetak X-Report
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}
@@ -1597,6 +1339,7 @@ export default function KasirShiftPage() {
                     { key: "Pagi", label: "Shift Pagi (08:00 - 12:00)" },
                     { key: "Siang", label: "Shift Siang (12:00 - 17:00)" },
                     { key: "Malam", label: "Shift Malam (17:00 - 22:00)" },
+                    { key: "Kustom", label: "Shift Kustom" },
                   ].map((opt) => (
                     <button
                       key={opt.key}
@@ -1765,9 +1508,6 @@ export default function KasirShiftPage() {
                   ? "LACI KASIR AKTIF SAAT INI"
                   : "LACI KASIR DITUTUP (SELESAI SHIFT)"}
               </span>
-              <span className="px-2.5 py-0.5 rounded bg-amber-100 border border-amber-300 text-amber-900 text-xs font-semibold">
-                {activeDrawer.counter}
-              </span>
             </div>
             <h2 className="font-display text-base sm:text-lg font-bold text-black mt-1">
               {activeDrawer.operatorName}{" "}
@@ -1776,8 +1516,7 @@ export default function KasirShiftPage() {
               </span>
             </h2>
             <p className="text-xs text-neutral-800 font-medium mt-0.5">
-              {activeDrawer.shiftInfo} • Modal Awal Rp{" "}
-              {activeDrawer.modalAwal.toLocaleString("id-ID")}
+              {activeDrawer.shiftInfo}
             </p>
             {!activeDrawer.isOpen && activeDrawer.lastClosedInfo && (
               <p className="text-xs font-semibold text-rose-700 mt-1">
@@ -1806,27 +1545,24 @@ export default function KasirShiftPage() {
             </div>
           </div>
 
-          {/* Sisi Kanan: Action Buttons */}
+          {/* Sisi Kanan: Action Button */}
           <div className="flex items-center gap-2.5 sm:self-end xl:self-center shrink-0">
             <button
               type="button"
-              onClick={handleOpenSwitchOperator}
-              disabled={!activeDrawer.isOpen}
-              className="h-9 px-3.5 py-2 shrink-0 whitespace-nowrap bg-white border border-neutral-400 hover:bg-gray-50 disabled:opacity-50 disabled:pointer-events-none text-black rounded-xl text-xs font-semibold transition shadow-2xs cursor-pointer"
-            >
-              Ganti Operator Laci
-            </button>
-
-            <button
-              type="button"
               onClick={handleOpenCloseShiftModal}
-              className={`h-9 px-3.5 py-2 shrink-0 whitespace-nowrap rounded-xl text-xs font-semibold transition shadow-2xs cursor-pointer ${
-                activeDrawer.isOpen
-                  ? "bg-[#E11D48] hover:bg-[#BE123C] text-white"
-                  : "bg-[#1E562F] hover:bg-[#164223] text-white"
+              disabled={kpiStats.kasirOnline === 0}
+              title={
+                kpiStats.kasirOnline === 0
+                  ? "Tidak ada kasir yang sedang aktif melayani"
+                  : "Tutup shift aktif secara paksa"
+              }
+              className={`h-9 px-3.5 py-2 shrink-0 whitespace-nowrap rounded-xl text-xs font-semibold transition shadow-2xs ${
+                kpiStats.kasirOnline > 0
+                  ? "bg-[#E11D48] hover:bg-[#BE123C] text-white cursor-pointer"
+                  : "bg-gray-300 text-gray-500 border border-gray-300 cursor-not-allowed"
               }`}
             >
-              {activeDrawer.isOpen ? "Tutup Shift Paksa" : "Buka Shift Baru"}
+              Tutup Shift Paksa
             </button>
           </div>
         </section>
@@ -2386,7 +2122,7 @@ export default function KasirShiftPage() {
             <div className="bg-[#FEFCF8] rounded-2xl p-6 shadow-[0_1px_2px_rgba(20,48,32,0.03)] border border-[#E6DFD2] flex flex-col gap-3">
               <div className="flex items-center justify-between border-b border-[#EDE7DA] pb-3">
                 <span className="text-xs font-bold text-[#4E5A50] tracking-wider uppercase">
-                  KONEKSI HARDWARE KASIR ({activeDrawer.counter})
+                  KONEKSI HARDWARE KASIR
                 </span>
                 <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#14532D]">
                   <span className="w-2 h-2 rounded-full bg-[#16A34A] animate-pulse" />
@@ -2398,7 +2134,7 @@ export default function KasirShiftPage() {
                 <div className="flex items-center justify-between py-1">
                   <div className="flex items-center gap-2.5 text-black font-medium">
                     <Printer size={15} className="text-neutral-800" />
-                    <span>Printer Thermal Struk {activeDrawer.counter}</span>
+                    <span>Printer Thermal Struk</span>
                   </div>
                   <span className="font-semibold text-emerald-700">Ready</span>
                 </div>

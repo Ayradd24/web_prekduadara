@@ -16,14 +16,12 @@ import {
   Banknote,
   CheckCircle2,
   Clock,
-  CreditCard,
   Info,
   Mail,
   Phone,
   QrCode,
   RefreshCw,
   User,
-  UtensilsCrossed,
   X,
 } from "lucide-react";
 
@@ -62,8 +60,6 @@ interface BranchStoreSettings {
   autoPrintLunas: boolean;
   channelTunai: boolean;
   channelQris: boolean;
-  channelEdc: boolean;
-  channelOjol: boolean;
   kapasitasMeja: number;
 }
 
@@ -169,14 +165,6 @@ function mergeBackendSettings(
       d.channelQris ?? d.channel_qris,
       base.channelQris
     ),
-    channelEdc: parseBackendBoolean(
-      d.channelEdc ?? d.channel_edc,
-      base.channelEdc
-    ),
-    channelOjol: parseBackendBoolean(
-      d.channelOjol ?? d.channel_ojol,
-      base.channelOjol
-    ),
   };
 }
 
@@ -204,8 +192,8 @@ function buildSettingsPayload(config: BranchStoreSettings) {
     autoPrintLunas: config.autoPrintLunas,
     channelTunai: config.channelTunai,
     channelQris: config.channelQris,
-    channelEdc: config.channelEdc,
-    channelOjol: config.channelOjol,
+    channelEdc: false,
+    channelOjol: false,
   };
 }
 
@@ -238,8 +226,6 @@ const DEFAULT_BRANCH_SETTINGS: Record<SingleBranchName, BranchStoreSettings> = {
     autoPrintLunas: true,
     channelTunai: true,
     channelQris: true,
-    channelEdc: true,
-    channelOjol: true,
     kapasitasMeja: 24,
   },
 };
@@ -267,9 +253,6 @@ export default function PengaturanTokoPage() {
   } | null>(null);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const scanTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const scheduleSyncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
-    null
-  );
 
   const showToast = useCallback(
     (text: string, type: "success" | "info" | "warning" = "success") => {
@@ -292,9 +275,6 @@ export default function PengaturanTokoPage() {
       }
       if (scanTimerRef.current) {
         clearTimeout(scanTimerRef.current);
-      }
-      if (scheduleSyncTimerRef.current) {
-        clearTimeout(scheduleSyncTimerRef.current);
       }
     };
   }, []);
@@ -410,15 +390,8 @@ export default function PengaturanTokoPage() {
     return [
       currentConfig.channelTunai,
       currentConfig.channelQris,
-      currentConfig.channelEdc,
-      currentConfig.channelOjol,
     ].filter(Boolean).length;
-  }, [
-    currentConfig.channelTunai,
-    currentConfig.channelQris,
-    currentConfig.channelEdc,
-    currentConfig.channelOjol,
-  ]);
+  }, [currentConfig.channelTunai, currentConfig.channelQris]);
 
   // Kalkulasi Dinamis Struk Thermal 80mm (Section D)
   const receiptSimulation = useMemo(() => {
@@ -466,7 +439,8 @@ export default function PengaturanTokoPage() {
   // Helper simpan konfigurasi langsung ke endpoint backend /api/settings & sinkron ke localStorage
   const persistSettingsToBackend = async (
     nextConfig: BranchStoreSettings,
-    successMessage: string
+    successMessage: string,
+    syncCurrentForm = true
   ): Promise<boolean> => {
     try {
       setIsSaving(true);
@@ -519,7 +493,9 @@ export default function PengaturanTokoPage() {
         [activeBranchKey]: persistedConfig,
       };
 
-      setConfigsByBranch(nextState);
+      if (syncCurrentForm) {
+        setConfigsByBranch(nextState);
+      }
       setSavedConfigsByBranch(nextState);
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(nextState));
@@ -540,85 +516,49 @@ export default function PengaturanTokoPage() {
 
   // Handler Simpan Konfigurasi ke Backend & localStorage
   const handleSave = async () => {
-    if (scheduleSyncTimerRef.current) {
-      clearTimeout(scheduleSyncTimerRef.current);
-      scheduleSyncTimerRef.current = null;
-    }
     await persistSettingsToBackend(
       currentConfig,
       "Perubahan konfigurasi toko berhasil disimpan ke database!"
     );
   };
 
-  // Handler Perubahan Jam Buka/Tutup Operasional (auto-sync debounced ke backend)
-  const handleOperationalTimeChange = (
-    field:
-      | "jamBukaWeekday"
-      | "jamTutupWeekday"
-      | "jamBukaWeekend"
-      | "jamTutupWeekend",
-    val: string
-  ) => {
-    const nextConfig: BranchStoreSettings = {
-      ...currentConfig,
-      [field]: val,
-    };
-    updateField(field, val);
-    if (scheduleSyncTimerRef.current) {
-      clearTimeout(scheduleSyncTimerRef.current);
-    }
-    scheduleSyncTimerRef.current = setTimeout(() => {
-      scheduleSyncTimerRef.current = null;
-      void persistSettingsToBackend(
-        nextConfig,
-        "Jadwal operasional berhasil disimpan ke database!"
-      );
-    }, 650);
-  };
-
-  // Handler Toggle Auto-Close Kasir saat Toko Tutup (langsung simpan ke backend)
+  // Handler Toggle Auto-Close Kasir saat Toko Tutup (langsung simpan ke backend tanpa menimpa draf lain)
   const handleToggleAutoCloseKasir = async () => {
-    if (scheduleSyncTimerRef.current) {
-      clearTimeout(scheduleSyncTimerRef.current);
-      scheduleSyncTimerRef.current = null;
-    }
     const prevValue = currentConfig.autoCloseKasir;
     const nextValue = !prevValue;
-    const nextConfig: BranchStoreSettings = {
-      ...currentConfig,
+    const nextSavedConfig: BranchStoreSettings = {
+      ...savedConfigsByBranch[activeBranchKey],
       autoCloseKasir: nextValue,
     };
     updateField("autoCloseKasir", nextValue);
 
     const saved = await persistSettingsToBackend(
-      nextConfig,
+      nextSavedConfig,
       nextValue
         ? "Auto-Close Kasir diaktifkan dan tersimpan ke database!"
-        : "Auto-Close Kasir dinonaktifkan dan tersimpan ke database!"
+        : "Auto-Close Kasir dinonaktifkan dan tersimpan ke database!",
+      false
     );
     if (!saved) {
       updateField("autoCloseKasir", prevValue);
     }
   };
 
-  // Handler Toggle Istirahat / Pergantian Shift Sore (langsung simpan ke backend)
+  // Handler Toggle Istirahat / Pergantian Shift Sore (langsung simpan ke backend tanpa menimpa draf lain)
   const handleToggleIstirahatSore = async (checked: boolean) => {
-    if (scheduleSyncTimerRef.current) {
-      clearTimeout(scheduleSyncTimerRef.current);
-      scheduleSyncTimerRef.current = null;
-    }
     const prevValue = currentConfig.istirahatSore;
-    const nextConfig: BranchStoreSettings = {
-      ...currentConfig,
+    const nextSavedConfig: BranchStoreSettings = {
+      ...savedConfigsByBranch[activeBranchKey],
       istirahatSore: checked,
     };
     updateField("istirahatSore", checked);
 
     const saved = await persistSettingsToBackend(
-      nextConfig,
+      nextSavedConfig,
       checked
         ? "Jadwal istirahat sore diaktifkan dan tersimpan ke database!"
-        : "Jadwal istirahat sore dinonaktifkan dan tersimpan ke database!"
+        : "Jadwal istirahat sore dinonaktifkan dan tersimpan ke database!",
+      false
     );
     if (!saved) {
       updateField("istirahatSore", prevValue);
@@ -635,9 +575,7 @@ export default function PengaturanTokoPage() {
   };
 
   // Handler Toggle Channel Pembayaran (Minimal 1 channel wajib aktif)
-  const handleToggleChannel = (
-    field: "channelTunai" | "channelQris" | "channelEdc" | "channelOjol"
-  ) => {
+  const handleToggleChannel = (field: "channelTunai" | "channelQris") => {
     const currentVal = currentConfig[field];
     if (currentVal && activeChannelCount <= 1) {
       showToast(
@@ -1014,9 +952,7 @@ export default function PengaturanTokoPage() {
                   </span>
                   <TimeWheelPicker
                     value={currentConfig.jamBukaWeekday}
-                    onChange={(val) =>
-                      handleOperationalTimeChange("jamBukaWeekday", val)
-                    }
+                    onChange={(val) => updateField("jamBukaWeekday", val)}
                     suffix="WIB"
                     ariaLabel="Jam Buka Kasir Weekday"
                   />
@@ -1027,9 +963,7 @@ export default function PengaturanTokoPage() {
                   </span>
                   <TimeWheelPicker
                     value={currentConfig.jamTutupWeekday}
-                    onChange={(val) =>
-                      handleOperationalTimeChange("jamTutupWeekday", val)
-                    }
+                    onChange={(val) => updateField("jamTutupWeekday", val)}
                     suffix="WIB"
                     ariaLabel="Jam Tutup Kasir Weekday"
                   />
@@ -1054,9 +988,7 @@ export default function PengaturanTokoPage() {
                   </span>
                   <TimeWheelPicker
                     value={currentConfig.jamBukaWeekend}
-                    onChange={(val) =>
-                      handleOperationalTimeChange("jamBukaWeekend", val)
-                    }
+                    onChange={(val) => updateField("jamBukaWeekend", val)}
                     suffix="WIB"
                     ariaLabel="Jam Buka Kasir Weekend"
                   />
@@ -1067,9 +999,7 @@ export default function PengaturanTokoPage() {
                   </span>
                   <TimeWheelPicker
                     value={currentConfig.jamTutupWeekend}
-                    onChange={(val) =>
-                      handleOperationalTimeChange("jamTutupWeekend", val)
-                    }
+                    onChange={(val) => updateField("jamTutupWeekend", val)}
                     suffix="WIB"
                     ariaLabel="Jam Tutup Kasir Weekend"
                   />
@@ -1550,7 +1480,7 @@ export default function PengaturanTokoPage() {
           </div>
         </section>
 
-        {/* E. Metode Pembayaran & Integrasi EDC/QRIS */}
+        {/* E. Metode Pembayaran Kasir (Tunai & QRIS) */}
         <section className="bg-[#FEFCF8] rounded-2xl p-6 shadow-[0_1px_2px_rgba(20,48,32,0.03)] border border-[#E6DFD2]">
           <div className="flex flex-wrap justify-between items-center gap-3 mb-6 pb-4 border-b border-[#EDE7DA]">
             <div className="flex items-center gap-3.5">
@@ -1558,18 +1488,18 @@ export default function PengaturanTokoPage() {
                 E
               </span>
               <h3 className="font-display font-bold text-base text-[#143020]">
-                Metode Pembayaran &amp; Integrasi EDC/QRIS
+                Metode Pembayaran Kasir (Tunai &amp; QRIS)
               </h3>
             </div>
             <span
-              className={`text-xs font-semibold px-3.5 py-1.5 rounded-full border ${activeChannelCount === 4
+              className={`text-xs font-semibold px-3.5 py-1.5 rounded-full border ${activeChannelCount === 2
                 ? "text-[#14532D] bg-[#E6F4EC] border-[#B2DEC2]"
                 : "text-[#B86A14] bg-[#FBEBD7] border-[#F0D4B0]"
                 }`}
             >
-              {activeChannelCount === 4
+              {activeChannelCount === 2
                 ? "Semua Channel Aktif"
-                : `${activeChannelCount} dari 4 Channel Aktif`}
+                : `${activeChannelCount} dari 2 Channel Aktif`}
             </span>
           </div>
 
@@ -1624,66 +1554,6 @@ export default function PengaturanTokoPage() {
               >
                 <span
                   className={`bg-white w-4 h-4 rounded-full shadow-xs transform transition-transform ${currentConfig.channelQris
-                    ? "translate-x-5"
-                    : "translate-x-0"
-                    }`}
-                />
-              </button>
-            </div>
-
-            <div className="p-4 sm:p-5 rounded-xl bg-[#F8F9FA] border border-neutral-200 flex items-center justify-between gap-4">
-              <div className="flex items-start gap-3.5">
-                <CreditCard
-                  size={18}
-                  className="text-[#D97706] mt-0.5 shrink-0"
-                />
-                <div>
-                  <p className="font-semibold text-[13px] text-black">
-                    Mesin EDC Debit &amp; Kredit
-                  </p>
-                  <p className="text-xs text-neutral-800 font-medium mt-0.5">
-                    BCA &amp; Mandiri Link (Input No. Approval)
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => handleToggleChannel("channelEdc")}
-                className={`w-11 h-6 inline-flex items-center rounded-full p-1 cursor-pointer transition-colors shrink-0 ${currentConfig.channelEdc ? "bg-[#0D8A52]" : "bg-gray-300"
-                  }`}
-              >
-                <span
-                  className={`bg-white w-4 h-4 rounded-full shadow-xs transform transition-transform ${currentConfig.channelEdc
-                    ? "translate-x-5"
-                    : "translate-x-0"
-                    }`}
-                />
-              </button>
-            </div>
-
-            <div className="p-4 sm:p-5 rounded-xl bg-[#F8F9FA] border border-neutral-200 flex items-center justify-between gap-4">
-              <div className="flex items-start gap-3.5">
-                <UtensilsCrossed
-                  size={18}
-                  className="text-rose-600 mt-0.5 shrink-0"
-                />
-                <div>
-                  <p className="font-semibold text-[13px] text-black">
-                    GrabFood &amp; GoFood Merchant
-                  </p>
-                  <p className="text-xs text-neutral-800 font-medium mt-0.5">
-                    Sinkronisasi pesanan ojol langsung ke dapur
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => handleToggleChannel("channelOjol")}
-                className={`w-11 h-6 inline-flex items-center rounded-full p-1 cursor-pointer transition-colors shrink-0 ${currentConfig.channelOjol ? "bg-[#0D8A52]" : "bg-gray-300"
-                  }`}
-              >
-                <span
-                  className={`bg-white w-4 h-4 rounded-full shadow-xs transform transition-transform ${currentConfig.channelOjol
                     ? "translate-x-5"
                     : "translate-x-0"
                     }`}
