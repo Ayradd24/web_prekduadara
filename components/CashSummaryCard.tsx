@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useCallback, useMemo } from "react";
 import { API_BASE_URL, getAuthHeaders } from "@/lib/api";
 import { formatRupiah } from "@/lib/transactionHelpers";
+import { formatWibDateTime, getWibDateYYYYMMDD } from "@/lib/dateTimeWib";
 import type { Transaction } from "@/context/TransactionContext";
 import {
   Banknote,
@@ -49,10 +50,7 @@ interface CashSummaryCardProps {
 }
 
 function toLocalDateStr(d: Date): string {
-  const yyyy = d.getFullYear();
-  const mm = String(d.getMonth() + 1).padStart(2, "0");
-  const dd = String(d.getDate()).padStart(2, "0");
-  return `${yyyy}-${mm}-${dd}`;
+  return getWibDateYYYYMMDD(d);
 }
 
 function getDateBoundsForPeriod(
@@ -150,20 +148,7 @@ function getDateBoundsForPeriod(
 }
 
 function formatExpenseTimestamp(raw?: string): string {
-  if (!raw) return "-";
-  const d = new Date(raw);
-  if (Number.isNaN(d.getTime())) return raw;
-  const datePart = d.toLocaleDateString("id-ID", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-  });
-  const timePart = d.toLocaleTimeString("id-ID", {
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  });
-  return `${datePart}, ${timePart} WIB`;
+  return formatWibDateTime(raw);
 }
 
 function mapRawExpense(row: RawDrawerExpense, fallbackIdx: number): DrawerExpense {

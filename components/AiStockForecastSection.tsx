@@ -184,10 +184,22 @@ export function roundPoQty(val: number, unit: string): number {
 }
 
 function formatQty(val: number, unit: string): string {
+  const safeVal = Number.isFinite(Number(val)) ? Number(val) : 0;
   const isIntUnit = INTEGER_UNITS.includes(unit.trim().toLowerCase());
-  if (isIntUnit) return String(Math.round(val));
-  const rounded = Math.round(val * 10) / 10;
+  if (isIntUnit) return String(Math.round(safeVal));
+  const rounded = Math.round(safeVal * 10) / 10;
   return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1);
+}
+
+function formatEstimatedDaysLeft(val: unknown): string {
+  const num = Number(val);
+  if (!Number.isFinite(num) || num > 30) {
+    return "> 30 Hari";
+  }
+  if (num <= 0) {
+    return "0.0 Hari";
+  }
+  return `~${num.toFixed(1)} Hari`;
 }
 
 async function copyTextToClipboard(text: string): Promise<boolean> {
@@ -349,13 +361,16 @@ export default function AiStockForecastSection({
 
   const urgentItems = useMemo(
     () =>
-      (forecast?.items || []).filter(
-        (item) =>
+      (forecast?.items || []).filter((item) => {
+        const estDays = Number(item.estimatedDaysLeft);
+        const isFiniteLowDays = Number.isFinite(estDays) && estDays < 2;
+        return (
           item.isUrgentUnder2Days ||
-          item.estimatedDaysLeft < 2 ||
+          isFiniteLowDays ||
           item.urgencyLevel === "KRITIS" ||
           item.currentStock <= item.minStock
-      ),
+        );
+      }),
     [forecast]
   );
 
@@ -729,7 +744,7 @@ export default function AiStockForecastSection({
                         </div>
                         <div className="text-right shrink-0">
                           <div className="text-xs font-bold text-[#DC2626] tabular-nums">
-                            ~{item.estimatedDaysLeft.toFixed(1)} Hari
+                            {formatEstimatedDaysLeft(item.estimatedDaysLeft)}
                           </div>
                           <div className="text-[11px] font-semibold text-[#B45309] tabular-nums mt-0.5">
                             {poQty > 0
@@ -893,13 +908,24 @@ export default function AiStockForecastSection({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-neutral-200 text-black">
-                    {visibleItems.map((item) => {
+                    {visibleItems.length === 0 ? (
+                      <tr>
+                        <td
+                          colSpan={6}
+                          className="py-8 text-center text-xs text-neutral-600 font-medium"
+                        >
+                          Belum ada data proyeksi konsumsi bahan baku untuk ditampilkan.
+                        </td>
+                      </tr>
+                    ) : (
+                      visibleItems.map((item) => {
                       const sku = formatSkuFromId(item.id);
                       const isPositiveImpact = item.trendImpactPercent > 0;
                       const isNegativeImpact = item.trendImpactPercent < 0;
+                      const estDaysNum = Number(item.estimatedDaysLeft);
                       const isCriticalRow =
                         item.isUrgentUnder2Days ||
-                        item.estimatedDaysLeft < 2 ||
+                        (Number.isFinite(estDaysNum) && estDaysNum < 2) ||
                         item.currentStock <= item.minStock * 0.5;
                       const roundedPo = roundPoQty(
                         item.suggestedPoQty,
@@ -977,7 +1003,7 @@ export default function AiStockForecastSection({
                                     : "bg-emerald-50 text-emerald-800 border-emerald-300"
                               }`}
                             >
-                              ~{item.estimatedDaysLeft.toFixed(1)} Hari
+                              {formatEstimatedDaysLeft(item.estimatedDaysLeft)}
                             </span>
                           </td>
 
@@ -1001,7 +1027,8 @@ export default function AiStockForecastSection({
                           </td>
                         </tr>
                       );
-                    })}
+                    })
+                    )}
                   </tbody>
                 </table>
               </div>

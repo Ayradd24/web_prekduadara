@@ -2,6 +2,11 @@
 
 import React, { createContext, useContext, useState, useMemo, useEffect, useCallback } from 'react';
 import { API_BASE_URL, getAuthHeaders } from '@/lib/api';
+import {
+  formatWibDateShort,
+  getWibTimeHHMMSS,
+  isSameWibDay,
+} from '@/lib/dateTimeWib';
 
 export interface TransactionItem {
   productId?: number | null;
@@ -75,15 +80,7 @@ interface TransactionContextType {
 }
 
 function isDateToday(rawDate?: string): boolean {
-  if (!rawDate) return true;
-  const d = new Date(rawDate);
-  if (isNaN(d.getTime())) return true;
-  const now = new Date();
-  return (
-    d.getFullYear() === now.getFullYear() &&
-    d.getMonth() === now.getMonth() &&
-    d.getDate() === now.getDate()
-  );
+  return isSameWibDay(rawDate);
 }
 
 interface RawTransactionItem {
@@ -153,9 +150,7 @@ export function TransactionProvider({ children }: { children: React.ReactNode })
             const isQris = String(tx.paymentMethod).toLowerCase().includes('qris');
             const isToday = isDateToday(tx.created_at);
             const dateStr = tx.created_at
-              ? (isToday
-                  ? 'Hari ini'
-                  : new Date(tx.created_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' }))
+              ? (isToday ? 'Hari ini' : formatWibDateShort(tx.created_at))
               : 'Hari ini';
 
             // Parse array rincian item (termasuk field sambal) dari backend
@@ -346,7 +341,7 @@ export function TransactionProvider({ children }: { children: React.ReactNode })
 
   const addTransaction = (newTx: Omit<Transaction, 'id' | 'time' | 'date'>) => {
     const now = new Date();
-    const timeStr = now.toTimeString().split(' ')[0];
+    const timeStr = getWibTimeHHMMSS(now);
     const idStr = `#TRX-${now.getFullYear()}${(now.getMonth() + 1).toString().padStart(2, '0')}-${Math.floor(1000 + Math.random() * 9000)}`;
 
     const resolvedOrderType: OrderType =
@@ -375,7 +370,7 @@ export function TransactionProvider({ children }: { children: React.ReactNode })
 
   const addSimulatedTransaction = () => {
     const now = new Date();
-    const timeStr = now.toTimeString().split(' ')[0];
+    const timeStr = getWibTimeHHMMSS(now);
     const idStr = `#TRX-${now.getFullYear()}${(now.getMonth() + 1).toString().padStart(2, '0')}-${Math.floor(1000 + Math.random() * 9000)}`;
 
     const simTx: Transaction = {

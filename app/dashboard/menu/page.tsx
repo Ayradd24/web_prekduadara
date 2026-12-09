@@ -325,6 +325,8 @@ export default function ManajemenMenuPage() {
   } | null>(null);
   const [isCompressing, setIsCompressing] = useState(false);
   const [imageRequiredError, setImageRequiredError] = useState(false);
+  const [previewLoadError, setPreviewLoadError] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
   const nameInputRef = useRef<HTMLInputElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -423,6 +425,8 @@ export default function ManajemenMenuPage() {
       setFormImage(dataUrl);
       setImagePreview(dataUrl);
       setImageRequiredError(false);
+      setPreviewLoadError(false);
+      setFormError(null);
       setImageMeta({
         originalSize: originalStr,
         compressedSize: compressedStr,
@@ -452,6 +456,8 @@ export default function ManajemenMenuPage() {
     setImagePreview(null);
     setImageMeta(null);
     setImageRequiredError(false);
+    setPreviewLoadError(false);
+    setFormError(null);
     if (fileInputRef.current) {
       fileInputRef.current.value = "";
     }
@@ -479,6 +485,8 @@ export default function ManajemenMenuPage() {
     setImagePreview(resolvedDbImg || fallbackImg || null);
     setImageMeta(null);
     setImageRequiredError(false);
+    setPreviewLoadError(false);
+    setFormError(null);
     if (fileInputRef.current) {
       fileInputRef.current.value = "";
     }
@@ -497,10 +505,12 @@ export default function ManajemenMenuPage() {
     const cleanDesc = formDescription.trim();
 
     if (!cleanName) {
+      setFormError("Nama menu wajib diisi!");
       showToast("Nama menu wajib diisi!", "warning");
       return;
     }
     if (!formPrice.trim() || Number.isNaN(numericPrice) || numericPrice < 0) {
+      setFormError("Harga menu harus berupa angka yang valid!");
       showToast("Harga menu harus berupa angka yang valid!", "warning");
       return;
     }
@@ -513,11 +523,13 @@ export default function ManajemenMenuPage() {
     const hasUploadedOrExistingImage = Boolean(formImage.trim() || (isEdit && imagePreview));
     if (!hasUploadedOrExistingImage) {
       setImageRequiredError(true);
+      setFormError("Foto menu makanan wajib diunggah sebelum menyimpan.");
       showToast("Foto menu makanan wajib diunggah!", "warning");
       return;
     }
 
     setImageRequiredError(false);
+    setFormError(null);
     setIsSubmitting(true);
     try {
       const endpoint = isEdit
@@ -537,14 +549,17 @@ export default function ManajemenMenuPage() {
         }),
       });
 
-      const json = await res.json();
+      const json = await res.json().catch(() => ({
+        success: false,
+        message: "Respons server tidak valid.",
+      }));
 
       if (res.status === 401 || res.status === 403) {
-        showToast(
+        const authErr =
           json.message ||
-            "Sesi login / token JWT tidak valid. Silakan login ulang.",
-          "warning"
-        );
+          "Sesi login / token JWT tidak valid. Silakan login ulang.";
+        setFormError(authErr);
+        showToast(authErr, "warning");
         return;
       }
 
@@ -558,10 +573,19 @@ export default function ManajemenMenuPage() {
           "success"
         );
       } else {
-        showToast(json.message || "Gagal menyimpan data menu ke server!", "warning");
+        const backendErr =
+          json.message ||
+          json.error ||
+          (res.status === 409
+            ? `Menu "${cleanName}" sudah terdaftar di database!`
+            : "Gagal menyimpan data menu ke server!");
+        setFormError(backendErr);
+        showToast(backendErr, "warning");
       }
     } catch {
-      showToast("Tidak dapat terhubung ke server backend.", "warning");
+      const netErr = "Tidak dapat terhubung ke server backend.";
+      setFormError(netErr);
+      showToast(netErr, "warning");
     } finally {
       setIsSubmitting(false);
     }
@@ -1322,6 +1346,26 @@ export default function ManajemenMenuPage() {
               </div>
 
               <form onSubmit={handleSaveMenu} className="flex flex-col gap-4">
+                {formError && (
+                  <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-800 font-medium flex items-start justify-between gap-2">
+                    <div className="flex items-start gap-2">
+                      <AlertTriangle
+                        size={14}
+                        className="text-red-600 shrink-0 mt-0.5"
+                      />
+                      <span>{formError}</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setFormError(null)}
+                      className="text-red-500 hover:text-red-700 cursor-pointer shrink-0"
+                      aria-label="Tutup pesan error"
+                    >
+                      <X size={13} />
+                    </button>
+                  </div>
+                )}
+
                 <div>
                   <label className="block text-xs font-semibold text-black mb-1.5">
                     Nama Menu <span className="text-red-600">*</span>
@@ -1332,7 +1376,10 @@ export default function ManajemenMenuPage() {
                     required
                     placeholder="Contoh: Ayam Geprek Mozarella + Es Teh"
                     value={formName}
-                    onChange={(e) => setFormName(e.target.value)}
+                    onChange={(e) => {
+                      setFormName(e.target.value);
+                      if (formError) setFormError(null);
+                    }}
                     className="w-full border border-neutral-300 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm font-medium text-black placeholder:text-neutral-400 bg-white focus:outline-none focus:border-[#D97706]"
                   />
                 </div>
@@ -1437,24 +1484,33 @@ export default function ManajemenMenuPage() {
 
                   {imagePreview ? (
                     <div className="relative border-2 border-dashed border-amber-300 rounded-2xl p-3 bg-amber-50/40 flex items-center gap-3">
-                      <div className="relative w-16 h-16 sm:w-20 sm:h-20 aspect-square rounded-xl overflow-hidden border border-amber-200 bg-white shrink-0 shadow-xs">
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          src={imagePreview}
-                          alt="Preview Menu"
-                          className="w-full h-full object-cover"
-                          onError={() => {
-                            const fallback = getFallbackMenuImage({
-                              id: editingId,
-                              name: formName,
-                            });
-                            if (fallback && imagePreview !== fallback) {
-                              setImagePreview(fallback);
-                            } else {
-                              setImagePreview(null);
-                            }
-                          }}
-                        />
+                      <div className="relative w-16 h-16 sm:w-20 sm:h-20 aspect-square rounded-xl overflow-hidden border border-amber-200 bg-white shrink-0 shadow-xs flex items-center justify-center">
+                        {previewLoadError ? (
+                          <div className="flex flex-col items-center justify-center text-[#D97706] p-1 text-center">
+                            <UtensilsCrossed size={20} />
+                            <span className="text-[9px] font-semibold mt-0.5 leading-tight">
+                              Fallback
+                            </span>
+                          </div>
+                        ) : (
+                          /* eslint-disable-next-line @next/next/no-img-element */
+                          <img
+                            src={imagePreview}
+                            alt="Preview Menu"
+                            className="w-full h-full object-cover"
+                            onError={() => {
+                              const fallback = getFallbackMenuImage({
+                                id: editingId,
+                                name: formName,
+                              });
+                              if (fallback && imagePreview !== fallback) {
+                                setImagePreview(fallback);
+                              } else {
+                                setPreviewLoadError(true);
+                              }
+                            }}
+                          />
+                        )}
                       </div>
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-1 text-[11px] font-semibold text-[#2D452B]">

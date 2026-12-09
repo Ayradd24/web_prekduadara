@@ -9,6 +9,7 @@ import AiStockForecastSection, {
 import { useAuth } from "@/context/AuthContext";
 import { useStok } from "@/context/StokContext";
 import { API_BASE_URL, getAuthHeaders } from "@/lib/api";
+import { getWibTimeHHMM } from "@/lib/dateTimeWib";
 import {
   AlertTriangle,
   Boxes,
@@ -639,6 +640,14 @@ export default function StokPage() {
   const [newItemUnit, setNewItemUnit] = useState("kg");
   const [newItemSafety, setNewItemSafety] = useState("");
 
+  // Loading states untuk mencegah klik ganda saat submit/hapus
+  const [isSavingMutation, setIsSavingMutation] = useState(false);
+  const [isSavingOpname, setIsSavingOpname] = useState(false);
+  const [isSendingPo, setIsSendingPo] = useState(false);
+  const [isAddingIngredient, setIsAddingIngredient] = useState(false);
+  const [restockingId, setRestockingId] = useState<string | null>(null);
+  const [deletingStockId, setDeletingStockId] = useState<string | null>(null);
+
   useEffect(() => {
     const hydrateTimer = window.setTimeout(() => {
       try {
@@ -772,16 +781,20 @@ export default function StokPage() {
   // (computeStockMetrics hanya sebagai fallback sementara saat data AI masih loading)
   const inventory = useMemo<InventoryDetailItem[]>(() => {
     return rawInventory.map((item) => {
+      // Match ketat per ID unik (atau SKU unik) agar beberapa bahan dalam kategori sama tidak saling tertimpa
       const aiItem =
-        forecastMap.bySku.get(item.sku) || forecastMap.byId.get(item.id);
+        forecastMap.byId.get(item.id) || forecastMap.bySku.get(item.sku);
       if (!aiItem) {
         return item;
       }
 
-      const estDays = Math.max(0, Number(aiItem.estimatedDaysLeft) || 0);
+      const rawEst = Number(aiItem.estimatedDaysLeft);
+      const isFiniteEst = Number.isFinite(rawEst);
+      const estDays = isFiniteEst ? Math.max(0, rawEst) : 99;
       const safeDays = Math.max(1, targetSafeDays);
       const status: StockStatus =
         aiItem.isUrgentUnder2Days ||
+        aiItem.urgencyLevel === "KRITIS" ||
         estDays < 2 ||
         item.stock <= item.safetyStock * 0.5
           ? "KRITIS"
@@ -792,7 +805,12 @@ export default function StokPage() {
         100,
         Math.max(0, Math.round((estDays / safeDays) * 100))
       );
-      const daysLeft = `~${estDays.toFixed(1)} Hari`;
+      const daysLeft =
+        !isFiniteEst || estDays > 30
+          ? "> 30 Hari"
+          : estDays <= 0
+            ? "0.0 Hari"
+            : `~${estDays.toFixed(1)} Hari`;
 
       return {
         ...item,
@@ -901,7 +919,9 @@ export default function StokPage() {
 
   // 2. HANDLER TAMBAH CEPAT (+ Button di Baris Tabel)
   const handleQuickRestockRow = async (item: InventoryDetailItem) => {
+    if (restockingId || deletingStockId) return;
     const addVal = 2;
+    setRestockingId(item.id);
     try {
       const res = await fetch(`${API_BASE_URL}/api/stocks/${item.id}`, {
         method: "PATCH",
@@ -912,7 +932,7 @@ export default function StokPage() {
       if (json.success) {
         await loadStocksFromDB();
         await fetchStocks();
-        const nowStr = new Date().toTimeString().slice(0, 5) + " WIB";
+        const nowStr = getWibTimeHHMM() + " WIB";
         appendMutationLog({
           id: createMutationLogId(item.sku),
           title: `${item.name.split(" ").slice(0, 3).join(" ")} • +${formatStockQty(addVal, item.unit)} ${item.unit}`,
@@ -928,12 +948,15 @@ export default function StokPage() {
       }
     } catch {
       showToast("Gagal menghubungi server untuk menambah stok!");
+    } finally {
+      setRestockingId(null);
     }
   };
 
   // 3. HANDLER SIMPAN FORM PENYESUAIAN CEPAT (Dapur & Kasir)
   const handleSaveMutation = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSavingMutation) return;
     const qty = parseFloat(String(mutationAmount).replace(",", "."));
     if (isNaN(qty) || qty <= 0) {
       showToast("Jumlah mutasi stok harus lebih dari 0!");
@@ -955,6 +978,7 @@ export default function StokPage() {
     }
 
     const action = isAddition ? "add" : "subtract";
+    setIsSavingMutation(true);
 
     try {
       const res = await fetch(
@@ -969,7 +993,7 @@ export default function StokPage() {
       if (json.success) {
         await loadStocksFromDB();
         await fetchStocks();
-        const nowStr = new Date().toTimeString().slice(0, 5) + " WIB";
+        const nowStr = getWibTimeHHMM() + " WIB";
         appendMutationLog({
           id: createMutationLogId(selectedItemObj.sku),
           title: `${selectedItemObj.name.split(" ").slice(0, 3).join(" ")} • ${
@@ -995,6 +1019,8 @@ export default function StokPage() {
       }
     } catch {
       showToast("Gagal menghubungkan ke server backend!");
+    } finally {
+      setIsSavingMutation(false);
     }
   };
 
@@ -1010,8 +1036,10 @@ export default function StokPage() {
 
   const handleSaveOpname = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSavingOpname) return;
+    setIsSavingOpname(true);
     let updatedCount = 0;
-    const nowStr = new Date().toTimeString().slice(0, 5) + " WIB";
+    const nowStr = getWibTimeHHMM() + " WIB";
     try {
       for (const item of inventory) {
         const rawVal = opnameValues[item.sku];
@@ -1044,6 +1072,8 @@ export default function StokPage() {
       );
     } catch {
       showToast("Gagal menyimpan hasil opname fisik ke server!");
+    } finally {
+      setIsSavingOpname(false);
     }
   };
 
@@ -1066,8 +1096,10 @@ export default function StokPage() {
 
   const handleSendPo = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSendingPo) return;
+    setIsSendingPo(true);
     let count = 0;
-    const nowStr = new Date().toTimeString().slice(0, 5) + " WIB";
+    const nowStr = getWibTimeHHMM() + " WIB";
     try {
       for (const [sku, qtyStr] of Object.entries(poQuantities)) {
         const parsedQty = parseFloat(String(qtyStr).replace(",", "."));
@@ -1099,12 +1131,15 @@ export default function StokPage() {
       showToast(`Pesanan PO (${count} bahan) berhasil dikirim ke database!`);
     } catch {
       showToast("Gagal memproses pesanan PO ke server!");
+    } finally {
+      setIsSendingPo(false);
     }
   };
 
   // 6. HANDLER TAMBAH BAHAN BAKU BARU KE DATABASE
   const handleAddNewIngredient = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isAddingIngredient) return;
     const cleanName = newItemName.trim();
     const initStock = parseFloat(newItemStock);
     const safetyVal = parseFloat(newItemSafety);
@@ -1122,6 +1157,7 @@ export default function StokPage() {
       return;
     }
 
+    setIsAddingIngredient(true);
     try {
       const selectedCategory: FilterTabCategory = newItemCategory;
       const res = await fetch(`${API_BASE_URL}/api/stocks`, {
@@ -1140,7 +1176,7 @@ export default function StokPage() {
       if (json.success) {
         const createdId = json.data?.id ?? json.id;
         saveStockCategoryOverride(createdId, cleanName, selectedCategory);
-        const nowStr = new Date().toTimeString().slice(0, 5) + " WIB";
+        const nowStr = getWibTimeHHMM() + " WIB";
         appendMutationLog({
           id: createMutationLogId("NEW"),
           title: `${cleanName.split(" ").slice(0, 3).join(" ")} • +${formatStockQty(initStock, newItemUnit)} ${newItemUnit}`,
@@ -1163,11 +1199,14 @@ export default function StokPage() {
       }
     } catch {
       showToast("Gagal menghubungi server untuk menambah bahan!");
+    } finally {
+      setIsAddingIngredient(false);
     }
   };
 
   // 7. HANDLER HAPUS BAHAN DARI DATABASE
   const handleDeleteStock = async (item: InventoryDetailItem) => {
+    if (deletingStockId) return;
     if (
       !confirm(
         `Yakin ingin menghapus ${item.name} (${item.sku}) dari database?`
@@ -1175,6 +1214,7 @@ export default function StokPage() {
     ) {
       return;
     }
+    setDeletingStockId(item.id);
     try {
       const res = await fetch(`${API_BASE_URL}/api/stocks/${item.id}`, {
         method: "DELETE",
@@ -1191,6 +1231,8 @@ export default function StokPage() {
       }
     } catch {
       showToast("Gagal menghubungi server untuk menghapus bahan!");
+    } finally {
+      setDeletingStockId(null);
     }
   };
 
@@ -1399,17 +1441,21 @@ export default function StokPage() {
               <div className="px-5 py-3.5 bg-gray-50 border-t border-neutral-200 flex items-center justify-end gap-2.5">
                 <button
                   type="button"
+                  disabled={isSavingOpname}
                   onClick={() => setShowOpnameModal(false)}
-                  className="px-4 py-2 rounded-xl border border-neutral-400 bg-white hover:bg-gray-100 text-xs font-semibold text-black transition cursor-pointer"
+                  className="px-4 py-2 rounded-xl border border-neutral-400 bg-white hover:bg-gray-100 disabled:opacity-50 text-xs font-semibold text-black transition cursor-pointer"
                 >
                   Batal
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 rounded-xl bg-[#F3A712] hover:bg-[#df980e] text-black text-xs font-semibold flex items-center gap-2 shadow-xs transition cursor-pointer"
+                  disabled={isSavingOpname}
+                  className="px-5 py-2 rounded-xl bg-[#F3A712] hover:bg-[#df980e] disabled:opacity-60 text-black text-xs font-semibold flex items-center gap-2 shadow-xs transition cursor-pointer"
                 >
                   <Save size={14} />
-                  <span>Simpan Hasil Opname</span>
+                  <span>
+                    {isSavingOpname ? "Menyimpan..." : "Simpan Hasil Opname"}
+                  </span>
                 </button>
               </div>
             </form>
@@ -1586,18 +1632,23 @@ export default function StokPage() {
                 <div className="flex items-center justify-end gap-2.5">
                   <button
                     type="button"
+                    disabled={isSendingPo}
                     onClick={() => setShowPoModal(false)}
-                    className="px-4 py-2 rounded-xl border border-neutral-400 bg-white hover:bg-gray-100 text-xs font-semibold text-black transition cursor-pointer"
+                    className="px-4 py-2 rounded-xl border border-neutral-400 bg-white hover:bg-gray-100 disabled:opacity-50 text-xs font-semibold text-black transition cursor-pointer"
                   >
                     Batal
                   </button>
                   <button
                     type="submit"
-                    disabled={poSummary.filledCount === 0}
+                    disabled={isSendingPo || poSummary.filledCount === 0}
                     className="px-5 py-2 rounded-xl bg-[#DC2626] hover:bg-[#B91C1C] disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-semibold flex items-center gap-2 shadow-xs transition cursor-pointer"
                   >
                     <ShoppingCart size={14} />
-                    <span>Kirim PO Restock ke Database</span>
+                    <span>
+                      {isSendingPo
+                        ? "Mengirim PO..."
+                        : "Kirim PO Restock ke Database"}
+                    </span>
                   </button>
                 </div>
               </div>
@@ -1846,17 +1897,21 @@ export default function StokPage() {
               <div className="pt-2 flex justify-end gap-2.5 border-t border-neutral-200 mt-2">
                 <button
                   type="button"
+                  disabled={isAddingIngredient}
                   onClick={() => setShowAddModal(false)}
-                  className="px-4 py-2 rounded-xl border border-neutral-400 bg-white hover:bg-gray-100 text-xs font-semibold text-black transition cursor-pointer"
+                  className="px-4 py-2 rounded-xl border border-neutral-400 bg-white hover:bg-gray-100 disabled:opacity-50 text-xs font-semibold text-black transition cursor-pointer"
                 >
                   Batal
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 rounded-xl bg-[#2D452B] hover:bg-[#1E562F] text-white text-xs font-semibold flex items-center gap-1.5 shadow-xs transition cursor-pointer"
+                  disabled={isAddingIngredient}
+                  className="px-5 py-2 rounded-xl bg-[#2D452B] hover:bg-[#1E562F] disabled:opacity-60 text-white text-xs font-semibold flex items-center gap-1.5 shadow-xs transition cursor-pointer"
                 >
                   <Save size={14} />
-                  <span>Simpan ke Database</span>
+                  <span>
+                    {isAddingIngredient ? "Menyimpan..." : "Simpan ke Database"}
+                  </span>
                 </button>
               </div>
             </form>
@@ -2317,17 +2372,25 @@ export default function StokPage() {
                           <div className="inline-flex items-center justify-center gap-1">
                             <button
                               type="button"
+                              disabled={
+                                restockingId === item.id ||
+                                deletingStockId === item.id
+                              }
                               onClick={() => handleQuickRestockRow(item)}
                               title={`Tambah cepat +2 ${item.unit}`}
-                              className="w-6.5 h-6.5 rounded-lg border border-neutral-300 hover:border-[#F3A712] hover:bg-amber-50 text-black hover:text-amber-800 flex items-center justify-center transition cursor-pointer"
+                              className="w-6.5 h-6.5 rounded-lg border border-neutral-300 hover:border-[#F3A712] hover:bg-amber-50 disabled:opacity-40 text-black hover:text-amber-800 flex items-center justify-center transition cursor-pointer"
                             >
                               <Plus size={12} />
                             </button>
                             <button
                               type="button"
+                              disabled={
+                                deletingStockId === item.id ||
+                                restockingId === item.id
+                              }
                               onClick={() => handleDeleteStock(item)}
                               title="Hapus Bahan Baku dari Database"
-                              className="w-6.5 h-6.5 rounded-lg border border-neutral-300 hover:border-red-400 hover:bg-red-50 text-black hover:text-red-600 flex items-center justify-center transition cursor-pointer"
+                              className="w-6.5 h-6.5 rounded-lg border border-neutral-300 hover:border-red-400 hover:bg-red-50 disabled:opacity-40 text-black hover:text-red-600 flex items-center justify-center transition cursor-pointer"
                             >
                               <Trash2 size={12} />
                             </button>
@@ -2520,9 +2583,10 @@ export default function StokPage() {
 
                 <button
                   type="submit"
-                  className="w-full py-3 bg-[#194528] hover:bg-[#12331D] text-white font-semibold text-xs sm:text-sm rounded-xl shadow-xs transition cursor-pointer mt-1"
+                  disabled={isSavingMutation}
+                  className="w-full py-3 bg-[#194528] hover:bg-[#12331D] disabled:opacity-60 text-white font-semibold text-xs sm:text-sm rounded-xl shadow-xs transition cursor-pointer mt-1"
                 >
-                  Simpan Mutasi Stok
+                  {isSavingMutation ? "Menyimpan..." : "Simpan Mutasi Stok"}
                 </button>
               </form>
             </div>

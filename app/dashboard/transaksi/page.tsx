@@ -18,6 +18,7 @@ import {
   printTransactionReceipt,
 } from "@/lib/transactionHelpers";
 import { exportTransactionsToExcel } from "@/lib/exportTransactionsExcel";
+import { getWibParts, getWibTimeHHMM } from "@/lib/dateTimeWib";
 import {
   Calendar,
   CheckCircle2,
@@ -33,13 +34,10 @@ import {
 } from "lucide-react";
 
 const getSystemDateInfo = () => {
-  const now = new Date();
-  const yyyy = now.getFullYear();
-  const mm = String(now.getMonth() + 1).padStart(2, "0");
-  const dd = String(now.getDate()).padStart(2, "0");
+  const { year: yyyy, month: mm, day: dd } = getWibParts(new Date());
   const todayStr = `${yyyy}-${mm}-${dd}`;
   const firstDayOfMonthStr = `${yyyy}-${mm}-01`;
-  const daysElapsedInMonth = Math.max(1, now.getDate());
+  const daysElapsedInMonth = Math.max(1, Number(dd) || 1);
   return { todayStr, firstDayOfMonthStr, daysElapsedInMonth };
 };
 
@@ -633,10 +631,7 @@ export default function TransaksiPage() {
 
   useEffect(() => {
     const timer = setTimeout(() => {
-      const now = new Date();
-      const hours = String(now.getHours()).padStart(2, "0");
-      const minutes = String(now.getMinutes()).padStart(2, "0");
-      setLastSyncTime(`${hours}:${minutes} WIB`);
+      setLastSyncTime(`${getWibTimeHHMM()} WIB`);
     }, 0);
     return () => clearTimeout(timer);
   }, []);
@@ -1169,10 +1164,7 @@ export default function TransaksiPage() {
   const handleSyncPos = () => {
     setIsSyncing(true);
     setSyncVersion((prev) => prev + 1);
-    const now = new Date();
-    const hours = String(now.getHours()).padStart(2, "0");
-    const minutes = String(now.getMinutes()).padStart(2, "0");
-    const formattedTime = `${hours}:${minutes} WIB`;
+    const formattedTime = `${getWibTimeHHMM()} WIB`;
 
     setTimeout(() => {
       setLastSyncTime(formattedTime);

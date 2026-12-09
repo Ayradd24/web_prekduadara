@@ -11,6 +11,7 @@ import Sidebar from "@/components/Sidebar";
 import TimeWheelPicker from "@/components/TimeWheelPicker";
 import { useAuth } from "@/context/AuthContext";
 import { API_BASE_URL, getAuthHeaders } from "@/lib/api";
+import { getWibTimeHHMM } from "@/lib/dateTimeWib";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -216,6 +217,8 @@ export default function KasirShiftPage() {
   const [customStartTime, setCustomStartTime] = useState("09:00");
   const [customEndTime, setCustomEndTime] = useState("18:00");
   const [formIsActive, setFormIsActive] = useState(true);
+  const [isSavingKasir, setIsSavingKasir] = useState(false);
+  const [isDeletingKasir, setIsDeletingKasir] = useState(false);
 
   // State Modals Interaktif (Menggantikan alert & confirm)
   const [showSopModal, setShowSopModal] = useState(false);
@@ -659,6 +662,7 @@ export default function KasirShiftPage() {
   // 5. SIMPAN KASIR (POST / PUT ke Database + State Multi-Cabang)
   const handleSaveKasir = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSavingKasir) return;
     const cleanName = formName.trim();
     const cleanRole = formRole.trim() || "Kasir";
     const rawCode = formId.trim().toUpperCase();
@@ -735,6 +739,8 @@ export default function KasirShiftPage() {
       ? "Standby / Rehat"
       : currentLiveStatus;
 
+    setIsSavingKasir(true);
+    try {
     if (editingId) {
       let nextList = kasirList.map((item) =>
         item.id === editingId
@@ -903,11 +909,15 @@ export default function KasirShiftPage() {
       setCustomStartTime("09:00");
       setCustomEndTime("18:00");
     }
+    } finally {
+      setIsSavingKasir(false);
+    }
   };
 
   // 6. KONFIRMASI HAPUS KASIR (Modal Interaktif)
   const handleConfirmDeleteKasir = async () => {
-    if (!deleteTarget) return;
+    if (!deleteTarget || isDeletingKasir) return;
+    setIsDeletingKasir(true);
     const { id, name } = deleteTarget;
 
     let nextList = kasirList.filter((c) => c.id !== id);
@@ -975,6 +985,8 @@ export default function KasirShiftPage() {
       loadCashiersFromDB();
     } catch {
       // Tetap terhapus di UI
+    } finally {
+      setIsDeletingKasir(false);
     }
   };
 
@@ -985,7 +997,7 @@ export default function KasirShiftPage() {
   };
 
   const handleConfirmCloseShift = async () => {
-    const nowTime = new Date().toTimeString().slice(0, 5);
+    const nowTime = getWibTimeHHMM();
 
     setDrawersByBranch((prev) => ({
       ...prev,
@@ -1147,17 +1159,19 @@ export default function KasirShiftPage() {
             <div className="px-5 py-3.5 bg-gray-50 border-t border-neutral-200 flex items-center justify-end gap-2.5">
               <button
                 type="button"
+                disabled={isDeletingKasir}
                 onClick={() => setDeleteTarget(null)}
-                className="px-4 py-2 rounded-xl border border-neutral-400 bg-white hover:bg-gray-100 text-xs font-semibold text-black cursor-pointer"
+                className="px-4 py-2 rounded-xl border border-neutral-400 bg-white hover:bg-gray-100 disabled:opacity-50 text-xs font-semibold text-black cursor-pointer"
               >
                 Batal
               </button>
               <button
                 type="button"
+                disabled={isDeletingKasir}
                 onClick={handleConfirmDeleteKasir}
-                className="px-4 py-2 rounded-xl bg-[#DC2626] hover:bg-red-700 text-white text-xs font-semibold cursor-pointer"
+                className="px-4 py-2 rounded-xl bg-[#DC2626] hover:bg-red-700 disabled:opacity-60 text-white text-xs font-semibold cursor-pointer"
               >
-                Ya, Hapus Kasir
+                {isDeletingKasir ? "Menghapus..." : "Ya, Hapus Kasir"}
               </button>
             </div>
           </div>
@@ -2063,16 +2077,22 @@ export default function KasirShiftPage() {
                 <div className="grid grid-cols-2 gap-2.5 pt-2 border-t border-neutral-200 mt-1">
                   <button
                     type="button"
+                    disabled={isSavingKasir}
                     onClick={handleResetForm}
-                    className="h-10 px-3 border border-neutral-400 hover:bg-gray-50 text-black rounded-xl text-xs sm:text-sm font-semibold transition flex items-center justify-center whitespace-nowrap cursor-pointer"
+                    className="h-10 px-3 border border-neutral-400 hover:bg-gray-50 disabled:opacity-50 text-black rounded-xl text-xs sm:text-sm font-semibold transition flex items-center justify-center whitespace-nowrap cursor-pointer"
                   >
                     Batal / Bersihkan
                   </button>
                   <button
                     type="submit"
-                    className="h-10 px-3 bg-[#1E562F] hover:bg-[#164223] text-white rounded-xl text-xs sm:text-sm font-semibold transition shadow-xs whitespace-nowrap cursor-pointer"
+                    disabled={isSavingKasir}
+                    className="h-10 px-3 bg-[#1E562F] hover:bg-[#164223] disabled:opacity-60 text-white rounded-xl text-xs sm:text-sm font-semibold transition shadow-xs whitespace-nowrap cursor-pointer"
                   >
-                    {editingId ? "Perbarui Kasir" : "Simpan Kasir"}
+                    {isSavingKasir
+                      ? "Menyimpan..."
+                      : editingId
+                        ? "Perbarui Kasir"
+                        : "Simpan Kasir"}
                   </button>
                 </div>
               </form>

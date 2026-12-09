@@ -11,6 +11,7 @@ import Sidebar from "@/components/Sidebar";
 import TimeWheelPicker from "@/components/TimeWheelPicker";
 import { useAuth } from "@/context/AuthContext";
 import { API_BASE_URL, getAuthHeaders } from "@/lib/api";
+import { isCurrentlyWibAfternoonBreak } from "@/lib/dateTimeWib";
 import {
   AlertTriangle,
   Banknote,
@@ -48,6 +49,7 @@ interface BranchStoreSettings {
   jamTutupWeekend: string;
   autoCloseKasir: boolean;
   istirahatSore: boolean;
+  pajakPersen: number;
   biayaKemasan: string;
   aturanPembulatan: RoundingOption;
   cetakLogo: boolean;
@@ -92,6 +94,54 @@ function pickString(value: unknown, fallback: string): string {
   return fallback;
 }
 
+function sanitizePajakPersen(value: unknown, fallback = 0): number {
+  if (typeof value === "number" && Number.isFinite(value)) {
+    return Math.min(100, Math.max(0, Number(value.toFixed(2))));
+  }
+  if (typeof value === "string") {
+    const cleaned = value.trim().replace(",", ".");
+    if (cleaned === "") return fallback;
+    const parsed = Number(cleaned);
+    if (Number.isFinite(parsed)) {
+      return Math.min(100, Math.max(0, Number(parsed.toFixed(2))));
+    }
+  }
+  return fallback;
+}
+
+interface OperationalStatusMeta {
+  isOnBreak: boolean;
+  label?: string;
+}
+
+function extractOperationalStatus(
+  d: Record<string, unknown>,
+  istirahatSore: boolean
+): OperationalStatusMeta {
+  const rawBreak =
+    d.isOnBreak ?? d.is_on_break ?? d.sedangIstirahat ?? d.sedang_istirahat;
+  const rawStatusLabel = pickString(
+    d.operationalStatus ??
+      d.operational_status ??
+      d.storeStatus ??
+      d.store_status,
+    ""
+  );
+  const labelIndicatesBreak =
+    rawStatusLabel.toLowerCase().includes("istirahat") ||
+    rawStatusLabel.toLowerCase().includes("break");
+  const isOnBreak =
+    rawBreak !== undefined
+      ? parseBackendBoolean(rawBreak, false)
+      : labelIndicatesBreak ||
+        (istirahatSore && isCurrentlyWibAfternoonBreak());
+
+  return {
+    isOnBreak,
+    label: rawStatusLabel || undefined,
+  };
+}
+
 function mergeBackendSettings(
   base: BranchStoreSettings,
   d: Record<string, unknown>
@@ -127,6 +177,10 @@ function mergeBackendSettings(
     istirahatSore: parseBackendBoolean(
       d.istirahatSore ?? d.istirahat_sore,
       base.istirahatSore
+    ),
+    pajakPersen: sanitizePajakPersen(
+      d.pajakPersen ?? d.pajak_persen,
+      base.pajakPersen
     ),
     biayaKemasan: pickString(
       d.biayaKemasan ?? d.biaya_kemasan,
@@ -169,6 +223,7 @@ function mergeBackendSettings(
 }
 
 function buildSettingsPayload(config: BranchStoreSettings) {
+  const validatedPajakPersen = sanitizePajakPersen(config.pajakPersen, 0);
   return {
     namaWarung: config.namaWarung,
     slogan: config.slogan,
@@ -182,6 +237,8 @@ function buildSettingsPayload(config: BranchStoreSettings) {
     jamTutupWeekend: config.jamTutupWeekend,
     autoCloseKasir: config.autoCloseKasir,
     istirahatSore: config.istirahatSore,
+    pajakPersen: validatedPajakPersen,
+    pajak_persen: validatedPajakPersen,
     biayaKemasan: config.biayaKemasan,
     aturanPembulatan: config.aturanPembulatan,
     cetakLogo: config.cetakLogo,
@@ -213,6 +270,7 @@ const DEFAULT_BRANCH_SETTINGS: Record<SingleBranchName, BranchStoreSettings> = {
     jamTutupWeekend: "23:00 WIB",
     autoCloseKasir: true,
     istirahatSore: false,
+    pajakPersen: 0,
     biayaKemasan: "2.000",
     aturanPembulatan: "Kelipatan Rp 500 terdekat",
     cetakLogo: true,
@@ -282,6 +340,8 @@ export default function PengaturanTokoPage() {
   // State Scroll untuk Floating Action Buttons yang selalu mengikuti layar sampai paling bawah
   const [isScrolled, setIsScrolled] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [backendStatusMeta, setBackendStatusMeta] =
+    useState<OperationalStatusMeta | null>(null);
 
   useEffect(() => {
     const handleScroll = () => {
@@ -339,6 +399,12 @@ export default function PengaturanTokoPage() {
             const syncedConfig = mergeBackendSettings(
               baseConfig,
               json.data as Record<string, unknown>
+            );
+            setBackendStatusMeta(
+              extractOperationalStatus(
+                json.data as Record<string, unknown>,
+                syncedConfig.istirahatSore
+              )
             );
             const syncedState: Record<SingleBranchName, BranchStoreSettings> = {
               "Gerai Utama": syncedConfig,
@@ -489,6 +555,16 @@ export default function PengaturanTokoPage() {
         json?.data && typeof json.data === "object"
           ? mergeBackendSettings(nextConfig, json.data)
           : nextConfig;
+      if (json?.data && typeof json.data === "object") {
+        setBackendStatusMeta(
+          extractOperationalStatus(json.data, persistedConfig.istirahatSore)
+        );
+      } else {
+        setBackendStatusMeta({
+          isOnBreak:
+            persistedConfig.istirahatSore && isCurrentlyWibAfternoonBreak(),
+        });
+      }
       const nextState: Record<SingleBranchName, BranchStoreSettings> = {
         [activeBranchKey]: persistedConfig,
       };
@@ -929,9 +1005,22 @@ export default function PengaturanTokoPage() {
                 Jam Buka &amp; Jadwal Operasional
               </h3>
             </div>
-            <span className="text-xs font-semibold text-[#14532D] bg-[#E6F4EC] px-3.5 py-1.5 rounded-full border border-[#B2DEC2]">
-              7 Hari Buka
-            </span>
+            <div className="flex items-center gap-2 flex-wrap">
+              {currentConfig.istirahatSore &&
+              (backendStatusMeta?.isOnBreak ||
+                isCurrentlyWibAfternoonBreak()) ? (
+                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#B86A14] bg-[#FBEBD7] px-3.5 py-1.5 rounded-full border border-[#F0D4B0]">
+                  <span className="w-2 h-2 rounded-full bg-[#DF7B17] animate-pulse" />
+                  <span>
+                    {backendStatusMeta?.label || "Sedang Istirahat Sore"}
+                  </span>
+                </span>
+              ) : (
+                <span className="text-xs font-semibold text-[#14532D] bg-[#E6F4EC] px-3.5 py-1.5 rounded-full border border-[#B2DEC2]">
+                  {backendStatusMeta?.label || "7 Hari Buka"}
+                </span>
+              )}
+            </div>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-5">
@@ -1050,9 +1139,40 @@ export default function PengaturanTokoPage() {
                   className="mt-1 w-4 h-4 accent-[#0D8A52] rounded cursor-pointer disabled:opacity-60"
                 />
                 <div>
-                  <p className="text-[13px] font-semibold text-black">
-                    Istirahat / Pergantian Shift Sore
-                  </p>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <p className="text-[13px] font-semibold text-black">
+                      Istirahat / Pergantian Shift Sore
+                    </p>
+                    <span
+                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
+                        currentConfig.istirahatSore
+                          ? backendStatusMeta?.isOnBreak ||
+                            isCurrentlyWibAfternoonBreak()
+                            ? "bg-amber-50 text-[#B45309] border-amber-300"
+                            : "bg-emerald-50 text-emerald-700 border-emerald-200"
+                          : "bg-neutral-100 text-neutral-600 border-neutral-300"
+                      }`}
+                    >
+                      <span
+                        className={`w-1.5 h-1.5 rounded-full ${
+                          currentConfig.istirahatSore
+                            ? backendStatusMeta?.isOnBreak ||
+                              isCurrentlyWibAfternoonBreak()
+                              ? "bg-[#DF7B17] animate-pulse"
+                              : "bg-emerald-600"
+                            : "bg-neutral-400"
+                        }`}
+                      />
+                      <span>
+                        {currentConfig.istirahatSore
+                          ? backendStatusMeta?.isOnBreak ||
+                            isCurrentlyWibAfternoonBreak()
+                            ? "Sedang Istirahat"
+                            : "Aktif"
+                          : "Nonaktif"}
+                      </span>
+                    </span>
+                  </div>
                   <p className="text-xs text-neutral-800 mt-1 font-medium leading-relaxed">
                     Jeda istirahat sambel &amp; hitung cash drawer (15:00 -
                     15:30 WIB)

@@ -1,5 +1,10 @@
 import * as XLSX from 'xlsx';
 import type { Transaction } from '@/context/TransactionContext';
+import {
+  formatWibDateFull,
+  getWibDateYYYYMMDD,
+  getWibTimeHHMMSS,
+} from '@/lib/dateTimeWib';
 
 const EXCEL_HEADERS = [
   'ID Transaksi',
@@ -22,19 +27,10 @@ function formatTransactionTime(tx: Transaction): string {
   if (tx.rawCreatedAt) {
     const parsed = new Date(tx.rawCreatedAt);
     if (!Number.isNaN(parsed.getTime())) {
-      const datePart = parsed.toLocaleDateString('id-ID', {
-        day: '2-digit',
-        month: 'short',
-        year: 'numeric',
-      });
+      const datePart = formatWibDateFull(parsed);
       const timePart = tx.time
         ? `${tx.time} WIB`
-        : `${parsed.toLocaleTimeString('id-ID', {
-            hour: '2-digit',
-            minute: '2-digit',
-            second: '2-digit',
-            hour12: false,
-          })} WIB`;
+        : `${getWibTimeHHMMSS(parsed)} WIB`;
       return `${datePart}, ${timePart}`;
     }
   }
@@ -60,11 +56,7 @@ function formatTransactionItems(tx: Transaction): string {
 }
 
 function buildDefaultFilename(): string {
-  const now = new Date();
-  const yyyy = now.getFullYear();
-  const mm = String(now.getMonth() + 1).padStart(2, '0');
-  const dd = String(now.getDate()).padStart(2, '0');
-  return `Laporan_Transaksi_PrekDuaDara_${yyyy}-${mm}-${dd}.xlsx`;
+  return `Laporan_Transaksi_PrekDuaDara_${getWibDateYYYYMMDD()}.xlsx`;
 }
 
 export function exportTransactionsToExcel(
