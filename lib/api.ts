@@ -1,8 +1,24 @@
 import { AUTH_TOKEN_KEY } from './authToken';
 
-export const API_BASE_URL = (
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000"
-).replace(/\/+$/, "");
+const DEFAULT_API_BASE_URL = "https://prekduadara.ayradtermux.my.id";
+
+export function normalizeApiBaseUrl(rawUrl?: string): string {
+  const cleaned = (rawUrl || "")
+    .trim()
+    .replace(/\/+$/, "")
+    .replace(/\/api$/i, "")
+    .replace(/\/+$/, "");
+  return cleaned || DEFAULT_API_BASE_URL;
+}
+
+export const API_BASE_URL = normalizeApiBaseUrl(
+  process.env.NEXT_PUBLIC_API_URL
+);
+
+export function buildApiUrl(path: string): string {
+  const cleanPath = path.trim().replace(/^\/+/, "");
+  return cleanPath ? `${API_BASE_URL}/${cleanPath}` : API_BASE_URL;
+}
 
 export function getAuthToken(): string | null {
   if (typeof window === "undefined") return null;

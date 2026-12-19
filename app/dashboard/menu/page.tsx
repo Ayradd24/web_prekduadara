@@ -3,7 +3,7 @@
 import React, { useState, useMemo, useRef, useEffect, useCallback } from "react";
 import Sidebar from "@/components/Sidebar";
 import { useAuth } from "@/context/AuthContext";
-import { API_BASE_URL, getAuthHeaders } from "@/lib/api";
+import { API_BASE_URL, buildApiUrl, getAuthHeaders } from "@/lib/api";
 import {
   AlertTriangle,
   ArrowDown,
@@ -176,11 +176,9 @@ function resolveImageUrl(img?: string | null): string {
   if (trimmed.startsWith("assets/")) {
     return `/${trimmed}`;
   }
-  if (trimmed.startsWith("/uploads/")) {
-    return `${API_BASE_URL}${trimmed}`;
-  }
-  if (trimmed.startsWith("uploads/")) {
-    return `${API_BASE_URL}/${trimmed}`;
+  const cleanRelative = trimmed.replace(/^\/+/, "");
+  if (cleanRelative.startsWith("uploads/")) {
+    return buildApiUrl(cleanRelative);
   }
   return trimmed;
 }
